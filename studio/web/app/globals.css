@@ -63,6 +63,8 @@ input, select, textarea { width: 100%; margin: 2px 0 10px; } label { font-size: 
 .bar { grid-area: bar; display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap;
   padding: 14px 20px; background: var(--bg); border-bottom: 1px solid var(--line); }
 .brand { font-weight: 750; font-size: 17px; letter-spacing: .01em; } .brand span { color: var(--accent-text); }
+.nav-toggle { display: none; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;
+  font-size: 17px; line-height: 1; }
 .context, .who { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; } .who select { width: auto; margin: 0; }
 .nav { grid-area: nav; padding: 16px 14px; border-right: 1px solid var(--line); overflow: auto; }
 .nav .section { margin-top: 20px; font-size: 13px; } .planned { padding-left: 18px; }
@@ -71,6 +73,10 @@ input, select, textarea { width: 100%; margin: 2px 0 10px; } label { font-size: 
 .uc-list button { border-radius: 12px; padding: 9px 12px; }
 .uc-list button[aria-current="true"] { border-color: var(--accent); background: var(--panel-2); }
 .main { grid-area: main; padding: 16px 20px; min-width: 0; } .empty { margin-top: 40px; text-align: center; }
+.empty-state { max-width: 460px; margin: 10vh auto 0; padding: 30px 28px; text-align: center; background: var(--panel);
+  border: 1px solid var(--line-strong); border-radius: var(--radius-card); box-shadow: var(--shadow); }
+.empty-mark { font-size: 34px; line-height: 1; color: var(--accent-text); margin-bottom: 8px; }
+.empty-state h2 { margin: 0 0 6px; } .empty-state p { margin: 0 0 14px; }
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 14px; width: fit-content; max-width: 100%;
   border: 1px solid var(--line); border-radius: var(--radius-group); background: var(--surface); }
 .tabs button { border: 0; border-radius: var(--radius); background: none; color: var(--muted); font-weight: 600; }
@@ -92,10 +98,49 @@ input, select, textarea { width: 100%; margin: 2px 0 10px; } label { font-size: 
 .inspector table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .inspector th, .inspector td { text-align: left; padding: 3px 4px; border-bottom: 1px solid var(--line); font-weight: normal; }
 .inspector th { color: var(--muted); }
+/* XYFlow's own palette, bound to Studio's tokens so a graph reads the same in light and dark. Without this the
+   library keeps its light defaults and node labels vanish against white nodes in the dark theme. */
+.react-flow {
+  color: var(--ink);
+  --xy-node-color: var(--ink);
+  --xy-node-background-color: var(--panel);
+  --xy-node-border: 1px solid var(--line-strong);
+  --xy-node-border-radius: 10px;
+  --xy-node-boxshadow-hover: 0 2px 10px rgba(12, 26, 42, .12);
+  --xy-node-boxshadow-selected: 0 0 0 2px var(--accent);
+  --xy-handle-background-color: var(--accent);
+  --xy-handle-border-color: var(--panel);
+  --xy-edge-stroke: var(--line-strong);
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-connectionline-stroke: var(--accent);
+  --xy-minimap-background-color: var(--panel);
+  --xy-minimap-mask-background-color: color-mix(in srgb, var(--bg) 62%, transparent);
+  --xy-minimap-node-background-color: var(--line-strong);
+  --xy-minimap-node-stroke-color: var(--line);
+  --xy-background-pattern-dots-color: var(--line-strong);
+  --xy-controls-button-background-color: var(--panel);
+  --xy-controls-button-background-color-hover: var(--panel-2);
+  --xy-controls-button-color: var(--ink);
+  --xy-controls-button-color-hover: var(--ink);
+  --xy-controls-button-border-color: var(--line);
+  --xy-edge-label-background-color: var(--surface);
+  --xy-edge-label-color: var(--muted);
+  --xy-attribution-background-color: transparent;
+}
 .react-flow__node { font-size: 12px; } .react-flow__node.selected { box-shadow: 0 0 0 2px var(--accent); }
+.react-flow__controls { box-shadow: var(--shadow); border-radius: 8px; overflow: hidden; }
+.react-flow__controls-button svg { fill: var(--ink); }
+.react-flow__minimap { border: 1px solid var(--line); border-radius: 8px; box-shadow: var(--shadow); }
+.react-flow__attribution a { color: var(--faint); }
 @media (max-width: 900px) {
-  .workbench { grid-template-columns: 1fr; grid-template-areas: "bar" "nav" "main"; }
+  .workbench { grid-template-columns: 1fr; grid-template-rows: auto auto 1fr; grid-template-areas: "bar" "nav" "main"; }
+  .bar { gap: 10px; padding: 12px 14px; justify-content: flex-start; }
+  .nav-toggle { display: inline-flex; order: -1; }
   .nav { border-right: 0; border-bottom: 1px solid var(--line); }
+  /* On a phone the sidebar starts closed so the use case's own screens are the first thing on screen. */
+  .nav:not(.open) { display: none; }
+  .context { flex: 1 1 100%; }
+  .main { padding: 12px 14px; }
   .model-body { grid-template-columns: 1fr; height: auto; }
   .canvas { height: 360px; }
 }

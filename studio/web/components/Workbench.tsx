@@ -31,6 +31,7 @@ export default function Workbench() {
   const [createError, setCreateError] = useState("");
   const [theme, setTheme] = useState<"auto" | "light" | "dark">("auto");
   const [area, setArea] = useState<"use-cases" | "access" | "review">("use-cases");
+  const [navOpen, setNavOpen] = useState(false);  // the sidebar is a disclosure on narrow screens
   const [reviewing, setReviewing] = useState("");  // a use case a release approver opens by its identifier
 
   // The use case the person chose last. Answers that arrive for an earlier choice (a refresh started before they
@@ -67,6 +68,7 @@ export default function Workbench() {
   const switchWorkspace = useCallback(async (id: string) => {
     current.current = null;
     setSelected(null); setDetail(null); setOntology(null); setEntity(null); setCreating(null);
+    setNavOpen(false);
     await load(id);
   }, [load]);
 
@@ -74,6 +76,7 @@ export default function Workbench() {
     if (!me) return;
     current.current = id;
     setArea("use-cases");
+    setNavOpen(false);
     setSelected(id); setOntology(null); setOntologyError(""); setEntity(null);
     const uc = await api.useCase(me.workspace.id, id);
     if (current.current !== id) return;
@@ -137,9 +140,14 @@ export default function Workbench() {
   return (
     <div className="workbench">
       <header className="bar">
+        <button type="button" className="nav-toggle" aria-expanded={navOpen} aria-controls="workbench-nav"
+                onClick={() => setNavOpen((v) => !v)}>
+          <span aria-hidden="true">☰</span><span className="sr-only">Navigation</span>
+        </button>
         <div className="brand"><span aria-hidden="true">◆</span> Autology Studio</div>
         <div className="context" aria-label="Context">
-          {me.tenant && <><span className="muted" data-testid="tenant-name">{me.tenant.name}</span><span aria-hidden="true">›</span></>}
+          {me.tenant && me.tenant.name !== me.workspace.name
+            && <><span className="muted" data-testid="tenant-name">{me.tenant.name}</span><span aria-hidden="true">›</span></>}
           {(me.workspaces?.length ?? 0) > 1 ? (
             <>
               <label className="sr-only" htmlFor="workspace">Workspace</label>
@@ -163,7 +171,7 @@ export default function Workbench() {
         </div>
       </header>
 
-      <nav className="nav" aria-label="Use cases">
+      <nav id="workbench-nav" className={`nav${navOpen ? " open" : ""}`} aria-label="Use cases">
         <div className="row spread">
           <h2>Use cases</h2>
           {me.workspace_admin && <button type="button" className="small" onClick={startCreate}>New</button>}
@@ -202,7 +210,7 @@ export default function Workbench() {
         <ul className="uc-list">
           <li>
             <button type="button" aria-current={area === "access" ? "true" : undefined} data-testid="open-access"
-                    onClick={() => setArea("access")}>
+                    onClick={() => { setNavOpen(false); setArea("access"); }}>
               <span>Access<br /><span className="muted small">members, grants, approvals</span></span>
             </button>
           </li>
@@ -211,7 +219,7 @@ export default function Workbench() {
           <form className="card" aria-labelledby="review-title" onSubmit={(ev) => {
             ev.preventDefault();
             const id = String(new FormData(ev.currentTarget).get("uc") ?? "").trim();
-            if (id) { setReviewing(id); setArea("review"); }
+            if (id) { setReviewing(id); setArea("review"); setNavOpen(false); }
           }}>
             <h3 id="review-title">Review releases</h3>
             <p className="muted small">You have release authority. Open the releases of a use case by its identifier, including one
@@ -240,7 +248,19 @@ export default function Workbench() {
                           useCase={{ id: reviewing, name: reviewing, path: `/w/${me.workspace.id}/u/${reviewing}` } as UseCase}
                           onChanged={refresh} />
           </div>
-        ) : !detail ? <p className="muted empty">Choose a use case.</p> : (
+        ) : !detail ? (
+          <div className="empty-state">
+            <div className="empty-mark" aria-hidden="true">◆</div>
+            <h2>No use case selected</h2>
+            <p className="muted">Choose a use case to see its readiness, model, runs and releases
+              {me.workspace_admin ? ", or create one from an approved template." : "."}</p>
+            {me.workspace_admin && (
+              <button type="button" className="primary" onClick={() => { setNavOpen(true); void startCreate(); }}>
+                New use case
+              </button>
+            )}
+          </div>
+        ) : (
           <>
             <div role="tablist" aria-label="Views" className="tabs">
               <button role="tab" aria-selected={view === "overview"} onClick={() => setView("overview")}>Overview</button>

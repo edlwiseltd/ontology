@@ -14,6 +14,13 @@ const selectInferred = async (p) => {
   await p.waitForSelector("[data-testid=proposed-items]");
   if (await p.locator("[data-testid=select-inferred]").count()) await p.click("[data-testid=select-inferred]");
 };
+// below 900px the sidebar is a disclosure: a phone user taps ☰ before choosing a use case or an area
+const showNav = async (p) => {
+  await p.waitForSelector(".uc-list button", { state: "attached" });
+  if (await p.locator(".nav-toggle").isVisible() && !(await p.locator("#workbench-nav").isVisible()))
+    await p.click(".nav-toggle");
+  await p.waitForSelector("#workbench-nav", { state: "visible" });
+};
 
 
 function luminance(rgb) {
@@ -932,6 +939,7 @@ try {
       attributes: { status: "teleported", item: "valve" } });
     check("records: a value the model does not allow is refused by the engine whoever sends it", invalid.status === 400, `HTTP ${invalid.status}`);
     await planner.reload();
+    await showNav(planner);
     await planner.waitForSelector(".uc-list button:has-text('Supplier disruption')");
     await planner.click(".uc-list button:has-text('Supplier disruption')");
     await planner.click("role=tab[name='Simulation runs']");
@@ -1000,17 +1008,19 @@ try {
   await mobile.goto(STUDIO);
   await mobile.fill("#token", "acme-ada");
   await mobile.click("form button[type=submit]");
-  await mobile.waitForSelector(".uc-list button");
+  await showNav(mobile);
   await mobile.click(".uc-list button:has-text('Motor claims')");
   await mobile.waitForSelector("[data-testid=execution]");
   const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   check("mobile: no horizontal page scroll", !overflow);
   await mobile.screenshot({ path: `${OUT}/mobile-overview.png`, fullPage: true });
+  await showNav(mobile);
   await mobile.click("[data-testid=open-access]");
   await mobile.waitForSelector("table[aria-label=Members]");
   const overflowAccess = await mobile.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   check("mobile: the access screen has no horizontal page scroll", !overflowAccess);
   await mobile.screenshot({ path: `${OUT}/mobile-access.png`, fullPage: true });
+  await showNav(mobile);
   await mobile.click(".uc-list button:has-text('Motor claims')");
   await mobile.click("role=tab[name='Onboarding']");
   await mobile.waitForSelector("[data-testid=onboarding]");

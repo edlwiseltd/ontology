@@ -1524,3 +1524,32 @@ document"), GAP-117. Recommendation **revise**. No provider call, no credential,
 | CI on `b1c4bb2` | [run 136](https://github.com/edlwiseltd/ontology/actions/runs/45233166452): **success**, five jobs, PostgreSQL tests included |
 | ruff; mypy ratchet | clean; 198 (= baseline) |
 | Studio | unchanged; browser 135/135, 76/76, 108/108 |
+
+## 1 December 2026 — Studio UI fixes from another session (recorded here for continuity)
+
+`1b1757f` themed the graph in the dark theme, removed a doubled breadcrumb, made the sidebar a drawer on phones and
+gave the start screen a real empty state; its browser job failed (runs 139, 140: a check chose a use case at phone
+width without opening the drawer). `2795429` opened the drawer in the test; runs 141 and 142 succeeded.
+
+## 4 December 2026 — Studio UX review and wayfinding increment
+
+Owner request: work on the interface as a UI/UX expert. All screens captured and reviewed (1440 px dark and light,
+390 px); findings and decisions in `planning/AUTOLOGY_STUDIO_UX_REVIEW.md`.
+
+| Change | Files |
+|---|---|
+| A place in Studio has an address (workspace, use case, screen, access, release review); reload, Back, Forward and links keep it; never a token; malformed parts dropped | `studio/web/lib/location.ts` (new), `components/Workbench.tsx` |
+| Tabs grouped by Status, Design, Govern, Operate; arrow keys, Home, End; tabs tied to their panel; skip link | `Workbench.tsx`, `app/globals.css` |
+| Sidebar holds places only; release review is a place with its form in the main area; filter above five use cases; bar and sidebar stay put | same |
+| Sign-in centred with show/hide; loading state; progress line while a use case opens; a link that cannot be opened says so | same |
+| Access: "on this page" links, history of fixed height | `components/AccessView.tsx` |
+| Line length capped; minimap nodes visible | `globals.css` |
+
+No dependency added; no route, permission or Engine behaviour changed. Browser suites: one step added in two places
+(open "Release review" before typing the identifier); no check removed.
+
+| Check | Result |
+|---|---|
+| Studio typecheck; unit tests | clean; **96 passed** in 15 files (8 new) |
+| Browser suites (`e2e/run.sh`, real platform) | **135/135, 76/76, 108/108**; Studio stopped, the engine still answers |
+| Python suite | Not run: no Python file changed |

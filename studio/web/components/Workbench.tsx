@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, getToken, setToken } from "@/lib/api";
+import { formatPlace, parsePlace, tabAfterKey, TAB_GROUPS, titleOf, type Area, type Place, type View } from "@/lib/location";
 import type { Me, OntologySummary, Template, UseCase } from "@/lib/types";
 import AccessView from "./AccessView";
 import AgentsView from "./AgentsView";
@@ -13,7 +14,6 @@ import ReleasesView from "./ReleasesView";
 import RunsView from "./RunsView";
 import StageOverview, { LABELS } from "./StageOverview";
 
-type View = "overview" | "onboarding" | "model" | "design" | "agents" | "releases" | "runs" | "application";
 type Status = "signed-out" | "loading" | "ready" | "unavailable";
 
 export default function Workbench() {
@@ -30,9 +30,18 @@ export default function Workbench() {
   const [creating, setCreating] = useState<Template[] | null>(null);
   const [createError, setCreateError] = useState("");
   const [theme, setTheme] = useState<"auto" | "light" | "dark">("auto");
-  const [area, setArea] = useState<"use-cases" | "access" | "review">("use-cases");
+  const [area, setArea] = useState<Area>("use-cases");
   const [navOpen, setNavOpen] = useState(false);  // the sidebar is a disclosure on narrow screens
   const [reviewing, setReviewing] = useState("");  // a use case a release approver opens by its identifier
+  const [opening, setOpening] = useState(false);   // a use case was chosen and its detail has not arrived yet
+  const [openError, setOpenError] = useState("");
+  const [filter, setFilter] = useState("");
+  const [showToken, setShowToken] = useState(false);
+  const bar = useRef<HTMLElement | null>(null);
+  // The address follows what is on screen. `placed` is false until the address the person arrived with has been
+  // applied; `fromHistory` marks a change that came from Back or Forward, which must not add a history entry.
+  const placed = useRef(false);
+  const fromHistory = useRef(false);
 
   // The use case the person chose last. Answers that arrive for an earlier choice (a refresh started before they
   // clicked another use case) are dropped, so a late answer never puts another use case's detail on screen.
@@ -40,7 +49,9 @@ export default function Workbench() {
 
   const signOut = useCallback(() => {
     setToken(null); setMe(null); setUseCases([]); setSelected(null); setDetail(null); setOntology(null);
-    current.current = null; setArea("use-cases");
+    current.current = null; setArea("use-cases"); setView("overview"); setReviewing(""); setOpenError(""); setFilter("");
+    placed.current = false;
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
     setStatus("signed-out");
   }, []);
 
@@ -59,7 +70,20 @@ export default function Workbench() {
     }
   }, [signOut]);
 
-  useEffect(() => { if (getToken()) void load(); else setStatus("signed-out"); }, [load]);
+  // A link may name a workspace. If the platform does not let this identity into it, Studio opens the identity's
+  // own workspace instead of failing.
+  const start = useCallback(async () => {
+    const wanted = parsePlace(window.location.search).workspace;
+    if (!wanted) return load();
+    try {
+      const who = await api.me(wanted);
+      setMe(who);
+      setUseCases((await api.useCases(who.workspace.id)).items);
+      setStatus("ready");
+    } catch { await load(); }
+  }, [load]);
+
+  useEffect(() => { if (getToken()) void start(); else setStatus("signed-out"); }, [start]);
   useEffect(() => {
     if (theme === "auto") document.documentElement.removeAttribute("data-theme");
     else document.documentElement.setAttribute("data-theme", theme);
@@ -68,7 +92,7 @@ export default function Workbench() {
   const switchWorkspace = useCallback(async (id: string) => {
     current.current = null;
     setSelected(null); setDetail(null); setOntology(null); setEntity(null); setCreating(null);
-    setNavOpen(false);
+    setNavOpen(false); setOpenError(""); setFilter(""); setArea("use-cases"); setView("overview");
     await load(id);
   }, [load]);
 
@@ -77,10 +101,19 @@ export default function Workbench() {
     current.current = id;
     setArea("use-cases");
     setNavOpen(false);
-    setSelected(id); setOntology(null); setOntologyError(""); setEntity(null);
-    const uc = await api.useCase(me.workspace.id, id);
+    setSelected(id); setOntology(null); setOntologyError(""); setEntity(null); setOpenError(""); setOpening(true);
+    let uc: UseCase;
+    try { uc = await api.useCase(me.workspace.id, id); }
+    catch (e) {
+      // a link to a use case this person may not open, or one that no longer exists: say so, show nothing of it
+      if (current.current !== id) return;
+      current.current = null;
+      setSelected(null); setDetail(null); setOpening(false);
+      setOpenError(`The use case “${id}” could not be opened: ${(e as Error).message}`);
+      return;
+    }
     if (current.current !== id) return;
-    setDetail(uc);
+    setDetail(uc); setOpening(false);
     try {
       const model = await api.ontology(uc.path);
       if (current.current === id) setOntology(model);
@@ -96,11 +129,77 @@ export default function Workbench() {
     if (current.current === id) setDetail(uc);
   }, [me]);
 
+  // Apply an address: the one the person arrived with, or the one Back and Forward return to.
+  const applyPlace = useCallback((place: Place) => {
+    setArea(place.area); setView(place.view); setReviewing(place.review ?? ""); setNavOpen(false);
+    if (place.area === "use-cases" && place.useCase) { if (place.useCase !== current.current) void open(place.useCase); }
+    else if (place.area === "use-cases") { current.current = null; setSelected(null); setDetail(null); setOntology(null); }
+  }, [open]);
+
+  // Write the address of what is on screen, and name the browser tab after it. Declared before the effect that
+  // applies the address a person arrived with, so that it never runs on the state from before that address.
+  useEffect(() => {
+    if (status !== "ready" || !me || !placed.current) return;
+    const place: Place = { workspace: me.workspace.id, area, view, useCase: selected ?? undefined, review: reviewing || undefined };
+    const target = formatPlace(place);
+    // an address that names only the workspace is the start screen: it is equivalent to no address at all
+    const same = target === window.location.search
+      || (!window.location.search && target === formatPlace({ workspace: me.workspace.id, area: "use-cases", view: "overview" }));
+    if (!same) {
+      if (fromHistory.current) window.history.replaceState(null, "", target || window.location.pathname);
+      else window.history.pushState(null, "", target || window.location.pathname);
+    }
+    fromHistory.current = false;
+    document.title = titleOf(place, { useCase: detail?.name, workspace: me.workspace.name });
+  }, [status, me, area, view, selected, reviewing, detail]);
+
+  useEffect(() => {
+    if (status !== "ready" || !me || placed.current) return;
+    placed.current = true;
+    const place = parsePlace(window.location.search);
+    if (place.area !== "use-cases" || place.useCase) { fromHistory.current = true; applyPlace(place); }
+  }, [status, me, applyPlace]);
+
+  useEffect(() => {
+    const back = () => {
+      if (!placed.current) return;
+      const place = parsePlace(window.location.search);
+      fromHistory.current = true;
+      if (place.workspace && me && place.workspace !== me.workspace.id) { window.location.reload(); return; }
+      applyPlace(place);
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  }, [applyPlace, me]);
+
+  // The row of tabs scrolls sideways on narrow screens: keep the current tab in sight.
+  useEffect(() => {
+    document.getElementById(`tab-${view}`)?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [view, detail]);
+
+  // The bar's height, for what sticks below it (the bar wraps on narrower screens).
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const set = () => document.documentElement.style.setProperty("--bar-h", `${el.offsetHeight}px`);
+    const watch = new ResizeObserver(set);
+    watch.observe(el); set();
+    return () => watch.disconnect();
+  }, [status]);
+
   async function signIn(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const input = ev.currentTarget.elements.namedItem("token") as HTMLInputElement;
-    setToken(input.value.trim()); input.value = ""; setSignInError(""); setStatus("loading");
-    await load();
+    setToken(input.value.trim()); input.value = ""; setSignInError(""); setShowToken(false); setStatus("loading");
+    await start();
+  }
+
+  function onTabKey(ev: React.KeyboardEvent<HTMLDivElement>) {
+    const next = tabAfterKey(view, ev.key);
+    if (!next) return;
+    ev.preventDefault();
+    setView(next);
+    document.getElementById(`tab-${next}`)?.focus();
   }
 
   async function startCreate() {
@@ -122,24 +221,46 @@ export default function Workbench() {
 
   if (status === "signed-out" || status === "unavailable") {
     return (
-      <main className="signin">
-        <h1>Autology Studio</h1>
-        <p className="muted">Sign in with the API token your administrator gave you. It stays in this browser tab.</p>
-        {status === "unavailable" && <p className="warn" role="alert">The platform is unavailable: {signInError}</p>}
-        <form onSubmit={signIn}>
-          <label htmlFor="token">API token</label>
-          <input id="token" name="token" type="password" autoComplete="off" required />
-          <button type="submit" className="primary">Open my workspace</button>
-        </form>
-        {status === "signed-out" && signInError && <p className="error" role="alert">{signInError}</p>}
-      </main>
+      <div className="signin-page">
+        <main className="signin">
+          <div className="signin-mark" aria-hidden="true">◆</div>
+          <h1>Autology Studio</h1>
+          <p className="muted">Sign in with the API token your administrator gave you. It stays in this browser tab
+            and is forgotten when you close it.</p>
+          {status === "unavailable" && <p className="warn" role="alert">The platform is unavailable: {signInError}</p>}
+          <form onSubmit={signIn}>
+            <label htmlFor="token">API token</label>
+            <div className="field-action">
+              <input id="token" name="token" type={showToken ? "text" : "password"} autoComplete="off" spellCheck={false}
+                     autoCapitalize="off" required autoFocus aria-describedby={signInError ? "signin-error" : undefined} />
+              <button type="button" className="small" aria-pressed={showToken} onClick={() => setShowToken((v) => !v)}>
+                {showToken ? "Hide" : "Show"}<span className="sr-only"> the token</span>
+              </button>
+            </div>
+            <button type="submit" className="primary wide">Open my workspace</button>
+          </form>
+          {status === "signed-out" && signInError && <p className="error" role="alert" id="signin-error">{signInError}</p>}
+          <p className="muted small signin-foot">You see only what the platform lets this token see. No token? Ask a
+            workspace administrator to issue one in Access.</p>
+        </main>
+      </div>
     );
   }
-  if (status === "loading" || !me) return <main className="signin" aria-busy="true"><p className="muted">Loading…</p></main>;
+  if (status === "loading" || !me) {
+    return (
+      <div className="signin-page" aria-busy="true">
+        <div className="loading" role="status"><span className="spinner" aria-hidden="true" />Opening your workspace…</div>
+      </div>
+    );
+  }
+
+  const shown = filter.trim().toLowerCase();
+  const listed = shown ? useCases.filter((uc) => `${uc.name} ${uc.id}`.toLowerCase().includes(shown)) : useCases;
 
   return (
     <div className="workbench">
-      <header className="bar">
+      <a className="skip" href="#workbench-main">Skip to the content</a>
+      <header className="bar" ref={bar}>
         <button type="button" className="nav-toggle" aria-expanded={navOpen} aria-controls="workbench-nav"
                 onClick={() => setNavOpen((v) => !v)}>
           <span aria-hidden="true">☰</span><span className="sr-only">Navigation</span>
@@ -177,13 +298,24 @@ export default function Workbench() {
           {me.workspace_admin && <button type="button" className="small" onClick={startCreate}>New</button>}
         </div>
         {useCases.length === 0 && <p className="muted small">No use case is open to you in this workspace.</p>}
+        {useCases.length > 5 && (
+          <>
+            <label className="sr-only" htmlFor="uc-filter">Filter use cases</label>
+            <input id="uc-filter" type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
+                   placeholder="Filter by name or identifier" />
+          </>
+        )}
+        {shown && listed.length === 0 && <p className="muted small" role="status">No use case matches “{filter.trim()}”.</p>}
         <ul className="uc-list">
-          {useCases.map((uc) => (
+          {listed.map((uc) => (
             <li key={uc.id}>
               <button type="button" aria-current={area === "use-cases" && uc.id === selected ? "true" : undefined}
                       onClick={() => open(uc.id)}>
-                <span>{uc.name}<br /><span className="muted small">{uc.id}</span></span>
-                <span className={`stage stage-${uc.effective_stage}`}>{LABELS[uc.stage]}{uc.stale ? " · stale" : ""}</span>
+                <span className="uc-name">{uc.name}</span>
+                <span className="uc-meta">
+                  <span className="muted small uc-id">{uc.id}</span>
+                  <span className={`stage stage-${uc.effective_stage}`}>{LABELS[uc.stage]}{uc.stale ? " · stale" : ""}</span>
+                </span>
               </button>
             </li>
           ))}
@@ -211,45 +343,57 @@ export default function Workbench() {
           <li>
             <button type="button" aria-current={area === "access" ? "true" : undefined} data-testid="open-access"
                     onClick={() => { setNavOpen(false); setArea("access"); }}>
-              <span>Access<br /><span className="muted small">members, grants, approvals</span></span>
+              <span className="uc-name">Access</span>
+              <span className="uc-meta"><span className="muted small">members, grants, approvals</span></span>
             </button>
           </li>
-        </ul>
-        {me.release_approver && (
-          <form className="card" aria-labelledby="review-title" onSubmit={(ev) => {
-            ev.preventDefault();
-            const id = String(new FormData(ev.currentTarget).get("uc") ?? "").trim();
-            if (id) { setReviewing(id); setArea("review"); setNavOpen(false); }
-          }}>
-            <h3 id="review-title">Review releases</h3>
-            <p className="muted small">You have release authority. Open the releases of a use case by its identifier, including one
-              you have no other access to: you see its releases and nothing else.</p>
-            <label htmlFor="review-uc">Use case identifier</label>
-            <input id="review-uc" name="uc" required pattern="[a-z0-9][a-z0-9\-]{0,62}" />
-            <button type="submit" data-testid="open-review">Open its releases</button>
-          </form>
-        )}
-        <h2 className="section">Coming next</h2>
-        <ul className="planned small muted" aria-label="Planned areas">
-          <li>AI Architect with a language model — only where the owner authorised a provider for the workspace (D7/D10); elsewhere a sandbox architect and blueprints</li>
-          <li>Processes, organisation — planned</li>
+          {me.release_approver && (
+            <li>
+              <button type="button" aria-current={area === "review" ? "true" : undefined} data-testid="open-review-area"
+                      onClick={() => { setNavOpen(false); setArea("review"); }}>
+                <span className="uc-name">Release review</span>
+                <span className="uc-meta"><span className="muted small">open a use case&rsquo;s releases by identifier</span></span>
+              </button>
+            </li>
+          )}
         </ul>
       </nav>
 
-      <main className="main">
+      <main className="main" id="workbench-main" tabIndex={-1} aria-busy={opening || undefined}>
+        {opening && <div className="progress" role="status"><span className="sr-only">Opening the use case…</span></div>}
         {area === "access" ? (
           <AccessView key={me.workspace.id} me={me}
                       onOwnToken={(token) => { setToken(token); void load(me.workspace.id); }} />
         ) : area === "review" ? (
           // only what the platform lets a release approver see: the releases of the use case she named
-          <div data-testid="release-review">
-            <p className="notice small" role="note">Releases of <code>{reviewing}</code>. The platform decides what you may see and do here.</p>
-            <ReleasesView key={`review-${reviewing}`} workspace={me.workspace.id} member={me.member} admin={me.workspace_admin}
-                          useCase={{ id: reviewing, name: reviewing, path: `/w/${me.workspace.id}/u/${reviewing}` } as UseCase}
-                          onChanged={refresh} />
-          </div>
+          <section className="review-area" aria-labelledby="review-title">
+            <h2 id="review-title">Release review</h2>
+            <p className="muted">You have release authority. Open the releases of a use case by its identifier, including
+              one you have no other access to: you see its releases and nothing else.</p>
+            <form className="card inline-form" key={reviewing} onSubmit={(ev) => {
+              ev.preventDefault();
+              const id = String(new FormData(ev.currentTarget).get("uc") ?? "").trim();
+              if (id) setReviewing(id);
+            }}>
+              <div>
+                <label htmlFor="review-uc">Use case identifier</label>
+                <input id="review-uc" name="uc" required pattern="[a-z0-9][a-z0-9\-]{0,62}" defaultValue={reviewing}
+                       placeholder="for example: bookings" />
+              </div>
+              <button type="submit" className="primary" data-testid="open-review">Open its releases</button>
+            </form>
+            {reviewing && (
+              <div data-testid="release-review">
+                <p className="notice small" role="note">Releases of <code>{reviewing}</code>. The platform decides what you may see and do here.</p>
+                <ReleasesView key={`review-${reviewing}`} workspace={me.workspace.id} member={me.member} admin={me.workspace_admin}
+                              useCase={{ id: reviewing, name: reviewing, path: `/w/${me.workspace.id}/u/${reviewing}` } as UseCase}
+                              onChanged={refresh} />
+              </div>
+            )}
+          </section>
         ) : !detail ? (
           <div className="empty-state">
+            {openError && <p className="error" role="alert" data-testid="open-error">{openError}</p>}
             <div className="empty-mark" aria-hidden="true">◆</div>
             <h2>No use case selected</h2>
             <p className="muted">Choose a use case to see its readiness, model, runs and releases
@@ -259,19 +403,28 @@ export default function Workbench() {
                 New use case
               </button>
             )}
+            <details className="planned-note">
+              <summary>Coming next</summary>
+              <ul className="planned small muted" aria-label="Planned areas">
+                <li>AI Architect with a language model — only where the owner authorised a provider for the workspace (D7/D10); elsewhere a sandbox architect and blueprints</li>
+                <li>Processes, organisation — planned</li>
+              </ul>
+            </details>
           </div>
         ) : (
           <>
-            <div role="tablist" aria-label="Views" className="tabs">
-              <button role="tab" aria-selected={view === "overview"} onClick={() => setView("overview")}>Overview</button>
-              <button role="tab" aria-selected={view === "onboarding"} onClick={() => setView("onboarding")}>Onboarding</button>
-              <button role="tab" aria-selected={view === "model"} onClick={() => setView("model")}>Active model</button>
-              <button role="tab" aria-selected={view === "design"} onClick={() => setView("design")}>Design (draft)</button>
-              <button role="tab" aria-selected={view === "agents"} onClick={() => setView("agents")}>Agents &amp; tools</button>
-              <button role="tab" aria-selected={view === "releases"} onClick={() => setView("releases")}>Releases</button>
-              <button role="tab" aria-selected={view === "runs"} onClick={() => setView("runs")}>Simulation runs</button>
-              <button role="tab" aria-selected={view === "application"} onClick={() => setView("application")}>Application</button>
+            <div role="tablist" aria-label="Views" className="tabs" onKeyDown={onTabKey}>
+              {TAB_GROUPS.map((group) => (
+                <div key={group.label} role="presentation" className="tab-group" data-label={group.label}>
+                  {group.tabs.map((tab) => (
+                    <button key={tab.view} role="tab" id={`tab-${tab.view}`} aria-selected={view === tab.view}
+                            aria-controls="view-panel" tabIndex={view === tab.view ? 0 : -1}
+                            onClick={() => setView(tab.view)}>{tab.name}</button>
+                  ))}
+                </div>
+              ))}
             </div>
+            <div role="tabpanel" id="view-panel" aria-labelledby={`tab-${view}`} className="view-panel">
             {view === "overview" && <StageOverview workspace={me.workspace.id} useCase={detail} admin={me.workspace_admin}
                                                    onChanged={refresh} />}
             {view === "model" && (ontologyError ? <p className="error" role="alert">{ontologyError}</p>
@@ -286,6 +439,7 @@ export default function Workbench() {
                                                             admin={me.workspace_admin} ontology={ontology} />}
             {view === "releases" && <ReleasesView key={detail.id} workspace={me.workspace.id} useCase={detail}
                                                   member={me.member} admin={me.workspace_admin} onChanged={refresh} />}
+            </div>
           </>
         )}
       </main>

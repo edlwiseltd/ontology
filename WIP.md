@@ -309,3 +309,12 @@ extractor as a producer of models.
 Not built: storage of documents, an API route, the Studio evidence panel, provider extraction, a KerML adapter.
 Waiting for: DI-1 to DI-6 ([owner decisions](planning/AUTOLOGY_DOCUMENT_INTELLIGENCE_OWNER_DECISIONS.md)).
 See [the engineering report](planning/AUTOLOGY_DOCUMENT_TO_ONTOLOGY_ENGINEERING_REPORT.md).
+
+## Studio UX: review and wayfinding increment (4 December 2026)
+
+Every Studio screen was reviewed as a person sees it; ten findings, ten changes, presentation and navigation only
+([the review](planning/AUTOLOGY_STUDIO_UX_REVIEW.md)). Addresses keep the place on reload, Back and shared links;
+tabs are grouped by Status, Design, Govern, Operate; the sidebar holds places only (release review is one); sign-in,
+loading and bad links are handled; the Access page has section links and a bounded history; tabs work with arrow keys.
+No new dependency, no behaviour of the Engine or the platform changed.
+Next: French and English, the overview as a "what next" screen, onboarding step states, shared components.

@@ -171,6 +171,7 @@ export default function AccessView({ me, onOwnToken }: { me: Me; onOwnToken: (to
     : <p className="muted" aria-busy="true">Loading members…</p>;
 
   const waiting = review?.items.filter((i) => i.needs_review) ?? [];
+  const approvals = view.pending_grants.length + (view.pending_token_requests ?? []).length;
 
   return (
     <section aria-labelledby="acc-title" className="overview access">
@@ -182,6 +183,15 @@ export default function AccessView({ me, onOwnToken }: { me: Me; onOwnToken: (to
       {error && <p className="error" role="alert" data-testid="access-error">{error}</p>}
       {tokenBox}
 
+      <nav className="page-nav" aria-label="On this page">
+        {([["acc-members", "Members"], ...(admin ? [["acc-change", "Add and grant"]] : []),
+           ["acc-waiting", `Waiting for approval${approvals ? ` (${approvals})` : ""}`], ["acc-ai", "AI provider"],
+           ...(review ? [["acc-review", "Access review"]] : []), ["acc-history", "History"]] as [string, string][]).map(([id, label]) => (
+          <button key={id} type="button" className="small"
+                  onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })}>{label}</button>
+        ))}
+      </nav>
+
       <div className="card">
         <label htmlFor="acc-reason">Reason for a removal, revocation, approval, confirmation or new token</label>
         <input id="acc-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500}
@@ -189,7 +199,7 @@ export default function AccessView({ me, onOwnToken }: { me: Me; onOwnToken: (to
         <p className="muted small">Every change is recorded with your name and this reason.</p>
       </div>
 
-      <div className="card">
+      <div className="card" id="acc-members">
         <h3>Members of {me.workspace.name}</h3>
         <div className="scroll">
           <table className="grid" aria-label="Members">
@@ -238,7 +248,7 @@ export default function AccessView({ me, onOwnToken }: { me: Me; onOwnToken: (to
       </div>
 
       {admin && (
-        <div className="two">
+        <div className="two" id="acc-change">
           <form className="card" onSubmit={addMember} aria-labelledby="add-title">
             <h3 id="add-title">Add a member</h3>
             <label htmlFor="m-name">Name</label>
@@ -281,7 +291,7 @@ export default function AccessView({ me, onOwnToken }: { me: Me; onOwnToken: (to
         </div>
       )}
 
-      <div className="card">
+      <div className="card" id="acc-waiting">
         <h3>Waiting for approval</h3>
         {view.pending_grants.length === 0 && (view.pending_token_requests ?? []).length === 0
           ? <p className="muted small">Nothing is waiting.</p> : (
@@ -325,10 +335,10 @@ export default function AccessView({ me, onOwnToken }: { me: Me; onOwnToken: (to
         )}
       </div>
 
-      <AiProviderCard workspace={me.workspace.id} />
+      <div id="acc-ai"><AiProviderCard workspace={me.workspace.id} /></div>
 
       {review && (
-        <div className="card">
+        <div className="card" id="acc-review">
           <h3>Access review</h3>
           <p className="small" data-testid="review-summary">{review.summary.grants} data grants · {review.summary.unrestricted} unrestricted ·{" "}
             <strong>{review.summary.needs_review}</strong> waiting for a person&apos;s review</p>
@@ -358,9 +368,9 @@ export default function AccessView({ me, onOwnToken }: { me: Me; onOwnToken: (to
       {myToken}
       {tenantCard}
 
-      <div className="card">
-        <h3>History</h3>
-        <ol className="history" aria-label="Administration history">
+      <div className="card" id="acc-history">
+        <h3>History <span className="muted small">newest first</span></h3>
+        <ol className="history bounded" aria-label="Administration history" tabIndex={0}>
           {[...view.history].reverse().slice(0, 50).map((h) => (
             <li key={h.seq}><strong>{h.event.replaceAll("_", " ")}</strong> by {h.by}
               {h.reason ? ` — ${h.reason}` : ""} <span className="muted small">{h.at.slice(0, 19).replace("T", " ")}</span></li>

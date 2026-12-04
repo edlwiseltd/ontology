@@ -269,6 +269,7 @@ async function journey(ws) {
   await admin.waitForSelector("[data-testid=publish-needs-another]");
   say("the author cannot publish her own draft", (await admin.textContent("[data-testid=publish-needs-another]")).includes("another person"));
   const approver = await enter(token(d.approver));
+  await approver.click("[data-testid=open-review-area]");
   await approver.fill("#review-uc", d.id);
   await approver.click("[data-testid=open-review]");
   await approver.waitForSelector("[data-testid=publish-draft]");

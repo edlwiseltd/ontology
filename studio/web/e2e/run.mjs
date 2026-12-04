@@ -716,6 +716,7 @@ try {
         (await demo.textContent("[data-testid=publish-needs-another]")).includes("another person"));
   // the second person works in her own Studio session: she has release authority and no other access to this use case
   const approver2 = await enter(mariaToken);
+  await approver2.click("[data-testid=open-review-area]");  // release review is a place in the sidebar, not a form in it
   await approver2.fill("#review-uc", "supply");
   await approver2.click("[data-testid=open-review]");
   await approver2.waitForSelector("[data-testid=publish-draft]");

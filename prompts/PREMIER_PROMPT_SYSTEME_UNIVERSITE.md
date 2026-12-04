@@ -2,8 +2,8 @@
 
 *Document à donner tel quel, comme premier message, à la session qui construira le système. Les valeurs entre
 crochets de la section 1 peuvent être remplies avant l'envoi. Celles qui restent vides seront demandées au
-propriétaire pendant l'entretien du début (section 10) ; la colonne « Si vide » ne s'applique que s'il préfère
-ne pas répondre.*
+propriétaire pendant l'entretien du début (section 10) ; la colonne « Si vide » s'applique s'il préfère ne
+pas répondre ou s'il n'est pas là pour répondre.*
 
 ---
 
@@ -11,7 +11,7 @@ ne pas répondre.*
 
 | Paramètre | Valeur | Si vide |
 |---|---|---|
-| Nom de travail du système | [à remplir] | Utilise « Campus » comme nom provisoire et note-le comme décision en attente |
+| Nom de travail du système | [à remplir] | Utilise « Campus » comme nom provisoire et inscris-le comme défaut à confirmer (U1) |
 | Université pilote, pays | [à remplir] | Travaille sur une université fictive ; ne suppose aucune réglementation nationale précise |
 | Régime des études | [LMD, autre] | LMD (licence, master, doctorat ; semestres, unités d'enseignement, crédits) |
 | Langues de l'interface | [à remplir] | Français ; tous les libellés passent par un fichier de traduction dès le début |
@@ -625,33 +625,75 @@ capacités, jamais la preuve : une capacité absente et annoncée comme telle va
 dans le script de démonstration et déclarée faite.
 
 1. **Entretien avec le propriétaire, avant tout code.** Commence par lui poser tes questions, de façon
-   interactive, et attends ses réponses. Tu peux lire ce document et préparer ton plan pendant ce temps, mais
-   n'écris ni code ni document de planification avant la fin de l'entretien.
-   - **Quoi demander.** Seulement ce qui change ce que tu vas construire et que lui seul peut trancher, dans cet
-     ordre : les cases vides de la section 1, puis U2 (pays et cadre légal), U3 (université et faculté pilotes),
-     U4 (premier processus), U13 (délibération dans le système ou enregistrée par le président), U6 (fournisseur
-     d'IA et données), U9 (accès des étudiants), U8 (qui approuve une version). Les autres décisions de la
-     section 11 restent au registre. Ne pose aucune question d'ingénierie : celles-là sont à toi.
+   interactive. Avant la première question, tu peux lire ce document, la référence Autology si elle t'est
+   accessible, et l'état du dépôt. Pendant l'entretien, le seul fichier que tu écris est le registre des
+   décisions (dans `planning/`, ou dans la conversation tant que l'emplacement du code n'est pas connu, à
+   recopier ensuite mot pour mot). Aucun code ni autre document avant la fin, sauf le cas d'absence plus bas.
+   - **Quoi demander.** D'abord ce qui change cette session, dans cet ordre : où ranger le code (seulement si
+     tu n'es pas déjà dans un dépôt) ; le premier processus (U4) ; s'il a un texte de règles pour ce processus à
+     te donner (pièces demandées, critères, qui décide), sinon tu inventes un exemple simple et tu le dis ;
+     l'université et le pays (U2, U3), ou une université fictive ; le régime des études ; le nom de travail ; la
+     langue. Ensuite, s'il reste de la place et s'il le veut, trois au plus parmi U13, U6, U9, U8 et les
+     systèmes existants, en disant chaque fois : « cela ne change rien aujourd'hui, cela oriente la session
+     suivante ». Ne pose aucune question d'ingénierie : celles-là sont à toi. Dix questions au plus, un groupe
+     comptant pour autant de questions qu'il en contient ; une précision sur une réponse ambiguë et la
+     confirmation finale ne comptent pas. Ce qui n'a pas été demandé est inscrit selon la section 11 :
+     recommandation comme défaut à confirmer, ou « en attente ».
    - **Comment.** Une question à la fois, ou par petits groupes de trois au plus sur un même sujet. Si tu as un
-     outil de question à choix, utilise-le ; sinon pose la question dans la conversation. Chaque question tient
-     en une phrase, en français courant, sans terme technique, avec deux à quatre réponses possibles, ta
-     recommandation en premier et sa raison en une ligne, et ce que chaque choix change concrètement. Il peut
-     toujours répondre autre chose avec ses propres mots.
+     outil de question à choix, utilise-le ; sinon pose la question dans la conversation. Vérifie toi-même ce que
+     tu peux constater (dépôt courant, branche) avant de le demander. Dis chaque question avec ses mots à lui,
+     pas avec ceux de ce document : « Quand le système sera modifié, qui devra donner son accord avant que la
+     modification s'applique ? » plutôt que « Qui approuve une version publiée dans chaque espace ? ».
+     - *Pour un choix* : une phrase, deux à quatre réponses possibles, ta recommandation en premier avec sa
+       raison en une ligne, et ce que chaque choix change concrètement. Il peut toujours répondre autre chose.
+     - *Pour un fait* que lui seul connaît (nom, pays, université, systèmes en place) : une question ouverte,
+       avec une seule sortie proposée, « pas encore décidé », et ce que tu feras dans ce cas (colonne « Si
+       vide »). Ne recommande jamais un pays ou une université.
    - **Adapte la suite aux réponses.** Une réponse peut rendre une question inutile ou en faire naître une
-     autre : le pays décide des questions sur la protection des données, le premier processus décide des rôles
-     à nommer. Ne déroule pas une liste fixe. Dix questions au plus ; au-delà, garde le reste pour le registre.
-   - **« Je ne sais pas » ou « décide pour moi »** est une réponse valable : applique ta recommandation et
-     inscris-la comme défaut d'ingénierie à confirmer, pas comme une décision approuvée. S'il demande d'arrêter
-     les questions et d'avancer, fais de même pour toutes celles qui restent.
+     autre ; ne déroule pas une liste fixe. Le premier processus décide des rôles à nommer. Le pays, une fois
+     donné, va au registre avec la liste des points à faire vérifier par un juriste (U2, U15, U16) : tu n'en
+     tires aucune règle dans cette session et tu ne lui poses pas de question de droit.
+   - **S'il choisit un autre premier processus que l'admission**, dis-lui en deux phrases ce que cette session
+     sait démontrer : une décision réservée à une personne, une donnée sensible, le contrôle du critique ; ni
+     échéance, ni plusieurs enregistrements, ni séparation des fonctions. Si son processus tient dans ces
+     limites, écris-en l'ontologie minimale et huit scénarios qui prouvent les mêmes garanties que ceux de la
+     section 7, et fais-les confirmer dans la reformulation finale. Sinon, propose de garder l'admission pour
+     cette session et son processus pour la suivante, et inscris sa réponse.
+   - **« Je ne sais pas » ou « décide pour moi »** est une réponse valable. Pour un choix de construction,
+     applique ta recommandation et inscris-la comme défaut d'ingénierie à confirmer, pas comme une décision
+     approuvée. Deux exceptions restent « en attente », sans rien supposer : un fait que lui seul connaît, où la
+     colonne « Si vide » s'applique ; et tout ce qui touche une limite ferme de la section 8 (fournisseur d'IA
+     réel, données réelles, mise en service), où la limite reste en place. Un défaut n'est jamais une
+     autorisation. S'il demande d'arrêter les questions et d'avancer, applique la même règle à toutes celles qui
+     restent.
    - **Après chaque réponse**, inscris-la au registre des décisions avec ses mots exacts et la date. Une réponse
-     ne vaut que pour la question posée : « oui » à un fournisseur d'IA pour des données synthétiques n'autorise
-     rien pour des données réelles. Aucune réponse ne lève une limite ferme de la section 8 si la question ne
-     portait pas explicitement dessus.
+     ne vaut que pour la question posée : « oui » à Claude comme fournisseur ne vaut pas l'autorisation d'appel
+     de la section 8, qui doit nommer l'espace, le modèle exact, la classe de données, le plafond et la date de
+     fin ; cette session n'utilise de toute façon qu'une doublure de test. Aucune réponse n'ajoute à cette
+     session une capacité de la liste « pas encore » du point 3 : elle va au registre et à la feuille de route,
+     et tu le lui dis en une phrase.
+   - **Réponse ambiguë, contraire, ou qui change.** Si une réponse est ambiguë, reformule-la en une phrase et
+     demande « est-ce bien cela ? » avant de l'inscrire comme approuvée ; sans confirmation, elle reste « en
+     attente ». Si une réponse contredit un principe de la section 3 ou une limite de la section 8, ne
+     l'applique pas, et n'ouvre aucun fichier de données réelles qu'il te donnerait. Dis-lui en une phrase ce
+     que cela changerait. Pour une limite, pose la question explicite que la section 8 exige ; pour un
+     principe, inscris sa demande « en attente » et continue selon le principe. S'il change d'avis plus tard,
+     ajoute une nouvelle entrée datée qui remplace l'ancienne sans l'effacer, et dis ce que cela défait dans ce
+     qui est déjà construit.
    - **Pour finir**, reformule en une demi-page ce que tu as compris, ce que ses réponses changent, et ce que tu
-     vas livrer dans cette session. Demande-lui si c'est bien cela, puis commence.
+     vas livrer dans cette session. Demande-lui si c'est bien cela et attends sa réponse. Son « oui » confirme
+     le périmètre de la session ; il ne fait passer aucun défaut à « approuvée ».
+   - **S'il n'y a personne pour répondre.** Si la session n'est pas interactive, si l'outil de question est
+     refusé ou indisponible et qu'il ne répond pas non plus dans la conversation, ou s'il s'absente en cours
+     d'entretien, ne reste pas bloqué. Écris les questions restantes en tête de `WIP.md`, chacune avec ta
+     recommandation. Applique la colonne « Si vide » et les recommandations de la section 11 comme défauts à
+     confirmer, avec les deux exceptions ci-dessus. Construis ce qui ne dépend d'aucune réponse : le socle du
+     moteur (point 3). Reprends l'entretien dès qu'il revient. La confirmation finale suit la même règle : sans
+     réponse, commence par le socle, et ne construis l'ontologie du cas d'usage qu'après son accord ou, à
+     défaut, sur le processus par défaut.
 
    Dans les sessions suivantes, garde la même forme chaque fois qu'une décision du propriétaire te bloque
-   vraiment : une question courte à choix, plutôt qu'une supposition ou qu'un long document à lire.
+   vraiment : une question courte, plutôt qu'une supposition ou qu'un long document à lire.
 2. **Documents de départ** dans `planning/` : exigences produit (vision, personnes concernées, objectifs mesurables,
    périmètre), architecture cible, registre des décisions rempli avec les décisions en attente de la section 11,
    feuille de route en six étapes (socle du moteur ; service et Studio ; mise en place structurée d'un cas
@@ -699,8 +741,8 @@ dans le script de démonstration et déclarée faite.
 
 ## 11. Décisions en attente du propriétaire
 
-À inscrire au registre dès le début. L'entretien de la section 10 en couvre une partie ; aucune des autres ne
-bloque la première session. Là où il te faut une valeur pour
+À inscrire au registre dès le début. L'entretien de la section 10 en couvre une partie ; aucune ne bloque le
+socle du moteur. Là où il te faut une valeur pour
 avancer, applique la recommandation comme défaut d'ingénierie et note-la « à confirmer ».
 
 | N° | Décision | Recommandation |

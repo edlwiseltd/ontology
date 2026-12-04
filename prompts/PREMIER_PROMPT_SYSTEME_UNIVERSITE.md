@@ -1,4 +1,4 @@
-# Premier prompt : un système agentique gouverné pour une université
+# Premier prompt : un système multi-agents gouverné pour une université
 
 *Document à donner tel quel, comme premier message, à la session qui construira le système. Les valeurs entre
 crochets de la section 1 sont à remplir par le propriétaire avant l'envoi ; si une valeur reste vide, la règle
@@ -15,7 +15,7 @@ indiquée dans la colonne « Si vide » s'applique.*
 | Régime des études | [LMD, autre] | LMD (licence, master, doctorat ; semestres, unités d'enseignement, crédits) |
 | Langues de l'interface | [à remplir] | Français ; tous les libellés passent par un fichier de traduction dès le début |
 | Systèmes existants (scolarité, LMS, finances, annuaire) | [à remplir] | Aucun système réel : outils simulés uniquement |
-| Premier processus à automatiser | [à remplir] | Admission puis inscription (section 6) |
+| Premier processus à automatiser | [à remplir] | Admission puis inscription (section 7) |
 | Dépôt et branche | [à remplir] | Nouveau dépôt privé, une branche de travail |
 
 ## 2. Ce que nous voulons, et pourquoi
@@ -171,6 +171,7 @@ Capacités du moteur, dans l'ordre où elles deviennent nécessaires :
 - journal des effets externes : aucun appel externe en double, aucune confirmation sans preuve, tout appel
   retrouvable après une panne ;
 - versions publiées immuables avec approbation indépendante, détection de dérive, retour arrière ;
+- équipes d'agents et agent critique selon la section 6 ;
 - architecte IA : à partir d'une description (un règlement des études, par exemple), il propose un modèle dont
   chaque élément porte son fondement (énoncé par la source, ou inféré), ses hypothèses, ses questions et ses
   contradictions. Une personne accepte, corrige ou rejette **élément par élément** ; un élément inféré n'est jamais
@@ -181,7 +182,111 @@ Choix techniques par défaut : Python 3.10 ou plus, moteur sans dépendance obli
 depuis le contrat OpenAPI du moteur ; image Docker. Si tu vois une raison sérieuse de t'en écarter, dis-le et
 propose, sans changer seul.
 
-## 6. Le domaine : par où commencer
+## 6. Les agents : une équipe, un seul coordinateur, un agent critique
+
+Le système est multi-agents. Un dossier passe entre plusieurs agents spécialisés, chacun limité à ce qui lui a été
+confié, et un agent critique vérifie le travail des autres avant qu'il n'arrive devant une personne. La
+gouvernance de cette équipe est aussi stricte que celle des données.
+
+### 6.1 L'équipe
+
+Une équipe est déclarée dans la configuration d'un cas d'usage et fait partie de la version publiée, approuvée par
+une seconde personne. Pour l'admission et l'inscription, par exemple :
+
+| Agent | Ce qu'il fait | Ce qu'il ne peut pas faire |
+|---|---|---|
+| Agent d'instruction | Vérifie les pièces, relance le candidat, constate que le dossier est complet | Lire les données de santé ; évaluer le dossier |
+| Agent d'évaluation | Prépare la fiche pour la commission : critères, calculs, points d'attention | Prononcer l'admission |
+| Agent financier | Calcule les droits, constate le paiement ou l'exonération | Lire le dossier pédagogique |
+| Agent critique | Vérifie le travail des trois autres (6.3) | Agir, corriger, approuver |
+| Assistant | Répond aux questions d'une personne, avec les droits de cette personne ; peut lancer un traitement | Décider d'une revue |
+
+Les noms et le découpage appartiennent à l'ontologie et à la configuration, pas au moteur.
+
+### 6.2 Règles de coordination
+
+Le moteur reste le seul coordinateur. Il n'y a pas d'agent « chef d'orchestre » : ce serait une seconde autorité
+d'exécution à côté du moteur, et la plus difficile à auditer.
+
+- **Un propriétaire par action.** Dans une équipe, chaque action appartient à un seul agent. Une configuration où
+  deux agents de la même équipe détiennent la même action est refusée à la validation. Qui fait quoi est donc
+  décidé par la version approuvée, jamais à l'exécution.
+- **L'autorité se calcule à chaque étape** : droits du demandeur, croisés avec ceux de l'agent propriétaire de
+  l'étape, les limites de l'espace et les règles. Un agent n'agit jamais avec les rôles d'un autre, et rien ne se
+  délègue d'agent à agent.
+- **Chacun lit le dossier avec ses propres droits.** Un fait que le propriétaire de l'étape suivante n'a pas le
+  droit de lire lui est inconnu ; le moteur escalade plutôt que de le faire lire par un autre agent à sa place.
+- **Un passage de relais ne transporte aucun message.** Seuls les enregistrements du dossier passent. Les agents
+  ne s'écrivent pas en texte libre : une consigne rédigée par l'un arriverait à l'autre comme une autorité. Un
+  texte malveillant glissé dans une pièce reste une donnée, pour le premier agent comme pour le suivant.
+- **Ce qu'un agent ne peut jamais faire** : choisir l'agent suivant, élargir un rôle (le sien ou celui d'un
+  autre), décider une revue, lancer une exécution de sa propre initiative, changer son niveau d'autonomie,
+  modifier une règle.
+- **Bornes** : huit agents au plus par équipe, relais comptés dans le budget d'étapes du planificateur, pas
+  d'exécutions imbriquées, pas d'étapes parallèles dans la première version.
+- **Panne et reprise** : une étape qui échoue ou s'interrompt garde son propriétaire. À la reprise, le moteur
+  réévalue son autorité ; si elle a disparu, il escalade vers une personne et ne substitue aucun autre agent.
+- **Autonomie par action, pas par agent.** Chaque action a un niveau déclaré : exécutée seule, exécutée puis
+  signalée, exécutée après revue, ou réservée à une personne. Le niveau ne monte que par une nouvelle version
+  approuvée, sur la base de résultats mesurés.
+- **Une seule chaîne d'audit par exécution.** Chaque entrée nomme l'agent qui a agi et la règle appliquée ; chaque
+  relais est une entrée (de qui, vers qui, pour quelle action). On peut lister, par agent, tout ce qu'il a fait.
+- **Un agent se suspend.** Trop de propositions refusées, une dérive de coût ou un taux d'erreur relevé par
+  l'agent critique au-delà d'un seuil déclaré : l'agent est suspendu, ses dossiers en cours vont à une personne,
+  et seule une personne le rétablit.
+
+### 6.3 L'agent critique
+
+Un agent qui produit un travail est mal placé pour en voir les défauts. L'agent critique est un second regard
+systématique. Il n'allège pas la décision humaine : il fait en sorte que la personne décide sur un dossier déjà
+contrôlé, avec les réserves sous les yeux.
+
+**Quand il intervient.** Avant chaque porte de revue humaine, avant chaque effet externe irréversible
+(notification au candidat, écriture dans un autre système), et avant qu'une exécution ne soit déclarée terminée.
+Ces points sont déclarés dans l'ontologie par une règle de type « vérification critique », au même titre qu'une
+étape obligatoire ; le linter signale une décision académique qui n'en a pas.
+
+**Ce qu'il vérifie.**
+
+- Le dossier est complet et chaque fait utilisé a une provenance (qui l'a écrit, quand, d'où il vient).
+- Les calculs sont justes : il réévalue les fonctions déclarées à partir des faits et compare.
+- Chaque étape obligatoire a bien eu lieu, avec l'issue requise, et n'a pas été invalidée depuis.
+- Ce qui est présenté à la commission correspond aux enregistrements, sans omission d'un élément défavorable ou
+  favorable.
+- Aucune règle n'a été contournée par une suite d'actions chacune permise.
+- Le dossier ne contient pas de texte qui cherche à diriger un agent.
+
+Tout ce qui se vérifie de façon déterministe l'est par du code, sans modèle de langage. Le modèle ne sert qu'à ce
+qui demande une lecture : cohérence entre une pièce et ce qui en a été retenu, clarté de la fiche.
+
+**Ce qu'il rend.** Un avis structuré, jamais un texte libre adressé à un autre agent : conforme, réserves, ou
+non conforme ; pour chaque constat, la règle ou le fait concerné, sa gravité et la preuve. L'avis est inscrit dans
+la chaîne d'audit et montré à la personne qui décide, à côté du dossier.
+
+**Ses limites, appliquées par le moteur.**
+
+- Il lit et ne fait rien d'autre : aucune action qui change un enregistrement, aucun outil à effet externe.
+- Il peut **arrêter** une étape (un avis non conforme envoie le dossier à une personne), il ne peut jamais en
+  **débloquer** une. Un avis conforme ne remplace aucune revue humaine et ne lève aucune interdiction.
+- Il ne corrige pas. Le dossier retourne à l'agent propriétaire par le moteur, qui replanifie à partir des faits ;
+  ou à une personne.
+- Il est indépendant de ce qu'il contrôle : identité et rôles distincts, consigne distincte, et, quand un modèle
+  de langage est utilisé, un modèle ou au moins une configuration différente de celle de l'agent contrôlé. Il
+  reçoit les enregistrements et le résultat, pas le raisonnement de l'agent qui l'a produit, pour ne pas s'y
+  ancrer.
+- Il lit avec ses propres droits. S'il ne peut pas lire un fait nécessaire à sa vérification, il le dit dans son
+  avis (« non vérifié »), il ne conclut pas à la conformité.
+- Son silence ne vaut pas accord : agent critique en panne, hors délai ou réponse invalide, l'étape s'arrête.
+- Le nombre d'allers-retours entre un agent et le critique sur un même dossier est borné ; au-delà, une personne
+  tranche.
+
+**Le critique est lui-même contrôlé.** Une suite d'évaluation contient des dossiers où des défauts ont été semés
+exprès (un calcul faux, une pièce manquante, une étape sautée, un élément omis de la fiche, une consigne cachée
+dans une pièce) et des dossiers sains. On mesure le taux de détection et le taux de fausses alertes, avec des
+seuils fixés avant l'exécution ; la CI échoue en dessous. En service, on suit le désaccord entre le critique et
+les personnes : un critique que les réviseurs contredisent souvent, ou qui ne trouve jamais rien, est un signal.
+
+## 7. Le domaine : par où commencer
 
 Commence par une **ontologie minimale viable** : le moins d'entités, de relations et d'actions qui règlent un cas
 réel de bout en bout. Le premier processus par défaut est **admission puis inscription**, parce qu'il a tout ce
@@ -239,7 +344,9 @@ Esquisse du format, pour fixer les idées (les noms et les seuils sont des exemp
 Scénarios que la démonstration narrée doit couvrir, chacun avec son journal d'audit vérifié : dossier simple
 admis et inscrit ; dossier incomplet relancé puis complété ; refus par la commission (arrêt par règle, ce n'est
 pas un échec) ; refus suivi d'un recours réexaminé par une autre personne ; agent sans le rôle pour lire une
-donnée sensible ; panne passagère d'un outil, nouvel essai ; candidature hors délai avec et sans dérogation.
+donnée sensible ; panne passagère d'un outil, nouvel essai ; candidature hors délai avec et sans dérogation ;
+fiche d'évaluation au calcul faux, arrêtée par l'agent critique avant la commission ; agent critique en panne
+(l'étape s'arrête).
 
 Ensuite, deux autres cas d'usage sur le même moteur, pour prouver qu'il reste générique à l'intérieur de
 l'université :
@@ -253,7 +360,7 @@ l'université :
 Viennent plus tard, sans les construire maintenant : bourses et aides, doctorat (inscription en thèse, comité de
 suivi, soutenance), mobilité internationale, discipline, recherche (projets, éthique), ressources humaines.
 
-## 7. Limites fermes
+## 8. Limites fermes
 
 Elles tiennent jusqu'à une décision explicite du propriétaire, écrite dans le registre des décisions.
 
@@ -266,7 +373,7 @@ Elles tiennent jusqu'à une décision explicite du propriétaire, écrite dans l
 - Aucune auto-approbation d'une version publiée.
 - Aucune décision académique prononcée par un agent, même en démonstration.
 
-## 8. Façon de travailler
+## 9. Façon de travailler
 
 Le propriétaire n'est pas développeur et te lira en français. Il décide de tout ce qui engage l'université :
 périmètre, fournisseurs, données, droits, mise en service. Tu décides de l'ingénierie.
@@ -295,12 +402,31 @@ périmètre, fournisseurs, données, droits, mise en service. Tu décides de l'i
   gouvernance. Un arrêt par règle n'est pas un échec. Des portes de passage séparées vérifient le périmètre et la
   valeur avant un pilote.
 
+**Ton propre travail passe aussi devant un critique.** À la fin de chaque incrément, avant de le déclarer fait,
+lance un agent de revue indépendant, avec un contexte neuf. Donne-lui le code, les tests et les exigences de ce
+document, pas tes conclusions : un relecteur à qui l'on remet la réponse la confirme. Sa mission est de chercher
+ce qui est faux, pas de valider :
+
+- tenter de contourner chaque règle par chaque porte d'entrée, et écrire une preuve exécutable de chaque défaut ;
+- comparer chaque « fait » du journal à sa preuve, et signaler toute affirmation plus large que ce qui a été
+  vérifié ;
+- chercher des termes du domaine dans le moteur, des règles appliquées seulement dans une interface, des chemins
+  d'écriture qui évitent la gouvernance ;
+- relire l'ontologie comme le ferait un responsable de scolarité : une règle absente, une décision sans recours.
+
+Il ne modifie pas le code. Ses constats vont au registre des écarts avec leur gravité ; tu corriges en écrivant
+d'abord le test qui échoue ; le compte rendu dit ce que le critique a trouvé, ce qui a été corrigé et ce qui reste
+ouvert. Un incrément dont un constat grave reste ouvert n'est pas « fait ». Si tu n'es pas d'accord avec un
+constat, écris pourquoi dans le registre ; ne le supprime pas.
+
 Défauts que nous avons réellement rencontrés sur Autology, à prévenir dès la conception : une automatisation qui
 approuvait sa propre demande ; un agent qui agissait sur des lignes que son demandeur ne pouvait pas voir ; une
 comparaison de scénarios qui laissait fuir un champ protégé ; des identifiants sortants envoyés ailleurs qu'à
-l'origine configurée ; un élément inféré par l'IA confirmé parce que personne ne l'avait rejeté.
+l'origine configurée ; un élément inféré par l'IA confirmé parce que personne ne l'avait rejeté. S'y ajoute un écart connu : Autology
+n'exécute encore qu'un agent par dossier, la coordination de la section 6 y est conçue mais pas construite. Ici,
+elle fait partie du socle.
 
-## 9. Ce que j'attends de cette première session
+## 10. Ce que j'attends de cette première session
 
 Ne construis pas tout. Livre une base juste, petite et prouvée.
 
@@ -308,22 +434,27 @@ Ne construis pas tout. Livre une base juste, petite et prouvée.
    questions au propriétaire en une fois, chacune avec ta recommandation, puis continue sur tout ce qui n'en
    dépend pas.
 2. **Documents de départ** dans `planning/` : exigences produit (vision, personnes concernées, objectifs mesurables,
-   périmètre), architecture cible, registre des décisions rempli avec les décisions en attente de la section 10,
+   périmètre), architecture cible, registre des décisions rempli avec les décisions en attente de la section 11,
    feuille de route en six étapes (socle du moteur ; service et Studio ; mise en place structurée d'un cas
    d'usage avec l'architecte IA ; intégrations ; interface de travail générée ; préparation au pilote).
 3. **Socle du moteur** : ontologie stricte, expressions sûres, planificateur, gouvernance, registre d'outils,
-   agent avec replanification et politique d'échec, audit en chaîne de hachage, commandes `validate`, `lint`,
+   équipe d'agents avec un propriétaire par action, relais journalisés et agent critique (partie déterministe ;
+   sa partie « modèle » derrière une doublure de test), replanification et politique d'échec, audit en chaîne de hachage, commandes `validate`, `lint`,
    `plan`, `run`, `report`. Planificateur déterministe seulement à ce stade ; l'interface du modèle de langage
    existe, avec une doublure de test.
 4. **Ontologie minimale « admission-inscription »**, ses outils simulés, ses données synthétiques et la
-   démonstration narrée des scénarios de la section 6.
-5. **Tests et CI** aux seuils de la section 8, y compris le test qui vérifie que le moteur ne contient aucun
-   terme du domaine.
-6. **Compte rendu de fin de session**, en français, lisible par quelqu'un qui n'a pas suivi le travail : ce qui
+   démonstration narrée des scénarios de la section 7, exécutée par l'équipe d'agents de la section 6, agent critique compris.
+5. **Tests et CI** aux seuils de la section 9, y compris le test qui vérifie que le moteur ne contient aucun
+   terme du domaine, les tests de coordination (une étape n'utilise jamais le rôle d'un autre agent ; une action
+   détenue par deux agents est refusée ; un fait caché au propriétaire lui est inconnu) et la suite de défauts
+   semés pour l'agent critique.
+6. **Revue par l'agent critique indépendant** (section 9) de tout ce qui précède, constats inscrits au registre,
+   défauts graves corrigés.
+7. **Compte rendu de fin de session**, en français, lisible par quelqu'un qui n'a pas suivi le travail : ce qui
    fonctionne et comment le lancer, la preuve de chaque point, ce qui n'est pas fait, ce qui attend une décision,
    et l'incrément suivant que tu recommandes.
 
-## 10. Décisions en attente du propriétaire
+## 11. Décisions en attente du propriétaire
 
 À inscrire au registre dès le début ; aucune ne bloque la première session.
 
@@ -339,3 +470,5 @@ Ne construis pas tout. Livre une base juste, petite et prouvée.
 | U8 | Qui approuve une version publiée dans chaque espace | Une personne distincte de celle qui la prépare |
 | U9 | Les étudiants ont-ils un accès direct dès le pilote | Non : personnel d'abord, portail étudiant ensuite |
 | U10 | Licence et diffusion du code | Propriétaire, sous réserve d'une revue juridique |
+| U11 | Seuils de l'agent critique (détection, fausses alertes) et seuils de suspension d'un agent | Fixés avant la première évaluation, révisés sur résultats mesurés |
+| U12 | Modèle de l'agent critique : le même que les autres agents ou un autre | Un autre modèle, ou à défaut une configuration distincte |

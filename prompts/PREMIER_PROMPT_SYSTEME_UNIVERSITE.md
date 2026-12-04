@@ -24,7 +24,7 @@ Nous avons construit Autology, une plateforme d'automatisation où le savoir mé
 (ce qui existe, ce qui peut être fait, ce qui est interdit), où des **agents IA** trouvent à l'exécution le chemin
 vers un objectif, et où une **couche de gouvernance** garantit qu'aucune étape obligatoire n'est sautée, qu'aucune
 donnée n'est lue sans droit, et que les décisions importantes reviennent à des personnes. Chaque décision est
-inscrite dans un journal d'audit dont toute altération se détecte.
+inscrite dans un journal d'audit en chaîne, où une modification après coup se détecte à la vérification.
 
 Nous voulons maintenant un système de la même famille pour une université. Tu vas le construire depuis le début,
 dans un dépôt neuf. Si la branche `claude/autology-ontology-agent-4ajjer` du dépôt `edlwiseltd/ontology` t'est
@@ -63,28 +63,33 @@ n'est pas prévu ici.
    celui qui propose. Une proposition refusée est journalisée et remplacée par l'étape conforme.
 4. **Fermé par défaut.** Approbateur injoignable, rôle manquant, outil absent, résultat inconnu, écriture non
    déclarée : le système s'arrête et escalade vers une personne. Il ne devine pas.
-5. **Un fait manquant est inconnu.** Une précondition sur un enregistrement absent échoue ; une règle de revue,
+5. **Un fait manquant ou illisible est inconnu.** Deux cas à ne pas confondre : un champ qu'une action ne déclare
+   pas lire n'est jamais transmis, et l'étape avance sans lui ; un champ qu'elle déclare lire mais que son agent
+   n'a pas le droit de lire est inconnu, et le moteur escalade. Une précondition sur un enregistrement absent échoue ; une règle de revue,
    d'interdiction ou d'accès évaluée sur un fait inconnu se ferme.
 6. **Immuabilité et preuve.** Une ontologie chargée est gelée et empreinte par hachage ; la modifier, c'est publier
    une nouvelle version. Le journal d'audit est une chaîne de hachage à clé ; on peut vérifier son intégrité.
-   La clé est hors de portée des outils et des agents, et la tête de chaîne est consignée régulièrement hors du
-   système, pour qu'une réécriture ou une troncature se voie. Le journal porte des références et des empreintes
+   La clé est hors de portée des outils et des agents, et la tête de chaîne devra être consignée régulièrement hors du
+   système, pour qu'une réécriture ou une troncature se voie (pas en première session : écart à inscrire). Le journal porte des références et des empreintes
    plutôt que les valeurs sensibles elles-mêmes.
 7. **Un langage de règles sûr.** Les conditions utilisent une petite grammaire en liste blanche
-   (`Entité.attribut`, littéraux, comparaisons, `in`, `and`/`or`/`not`, arithmétique simple). Un fichier
+   (`Entité.attribut`, littéraux, comparaisons, `in`, `and`/`or`/`not`, arithmétique simple, et une liste fermée de fonctions pures : `min`, `max`, `abs`,
+   `round`). Un fichier
    d'ontologie ne peut pas exécuter de code.
 8. **Un schéma strict.** Une clé inconnue, à n'importe quelle profondeur, est une erreur qui nomme son chemin et
    propose la clé valide la plus proche. Rien n'est réparé en silence.
 9. **Les règles sont appliquées côté serveur.** Les interfaces n'utilisent que l'API publique versionnée. Un
    bouton masqué l'est pour le confort ; le moteur refuse la requête de toute façon, et les tests envoient ces
    requêtes directement.
-10. **Les droits se croisent.** Une exécution a les droits de la personne qui la lance, croisés avec ceux de
-    l'agent, les limites de l'espace de travail et les règles. Une automatisation utilise une identité de service
-    nommée, au moindre privilège. Le demandeur est défini pour chaque type de déclenchement (dépôt par un
-    candidat, échéance, agent de scolarité), et ses droits sont réévalués à chaque étape : une exécution peut
-    durer des semaines.
-11. **Une machine n'approuve jamais à la place d'une personne.** Chaque identité a un type, personne ou
-    service, que le moteur connaît dès le socle. Pas d'auto-approbation là où la séparation des
+10. **Les droits se croisent, chacun sur son objet.** Le demandeur borne le périmètre : quels dossiers, quelles
+    lignes l'exécution peut toucher. Le rôle de l'agent propriétaire de l'étape borne l'action : ce qu'il peut
+    lire, écrire et faire. L'espace de travail et les règles bornent le tout. Le demandeur n'a donc pas besoin des
+    rôles des agents, et un agent ne sort jamais du périmètre du demandeur. Chaque type de déclenchement a un
+    demandeur nommé : une identité de service au moindre privilège pour un dépôt de candidature ou une échéance,
+    la personne elle-même quand un agent de scolarité lance un traitement. Ces droits sont réévalués à chaque
+    étape : une exécution peut durer des semaines.
+11. **Une machine n'approuve jamais à la place d'une personne.** Chaque identité a un type (personne, service
+    ou agent) que le moteur connaît dès le socle. Pas d'auto-approbation là où la séparation des
     fonctions est requise ; une identité de service ne peut pas enregistrer une décision humaine ; une approbation
     est liée à la demande précise et à ce qui a été montré à l'approbateur.
 12. **Rien de ce que l'IA génère n'est actif sans approbation humaine** : ni règle, ni permission, ni modèle, ni
@@ -106,13 +111,16 @@ se calcule, et s'arrête. La garantie doit tenir par construction, pas par un av
   ne connaît pas le mot « admission », il connaît le marqueur). Une telle action n'a pas d'outil. Son issue et
   son motif sont saisis par la personne habilitée ; ce n'est pas une approbation suivie d'un outil qui choisit.
 - Déclarer un outil ou un agent propriétaire sur une action réservée est une erreur de validation. À l'exécution,
-  le moteur refuse toute identité de type service ou agent qui tente de la prononcer. Un test le prouve.
+  le moteur refuse toute identité qui n'est pas de type personne. Un test le prouve.
 - Un refus est une **issue** de la décision (le dossier passe à l'état refusé, avec son motif), classée « décision
   défavorable prise par une personne ». Ce n'est ni un échec ni une interruption.
-- Toute issue qui clôt un dossier en défaveur de la personne concernée est marquée comme telle dans l'ontologie.
-  Elle est soit réservée à une personne, soit, quand elle découle mécaniquement d'une règle (hors délai, dossier
-  resté incomplet), notifiée avec son motif et la voie de recours. La validation refuse une issue défavorable qui
-  n'a ni l'un ni l'autre.
+- Toute issue qui clôt un dossier en défaveur de la personne concernée est marquée comme telle dans l'ontologie
+  et référence deux choses : l'action qui la notifie avec son motif, et le processus de recours. La validation
+  refuse une issue défavorable à laquelle il manque l'une ou l'autre. Si l'issue n'est pas réservée à une
+  personne (hors délai, dossier resté incomplet), elle découle d'une règle que la notification cite.
+  En première session, ni notification ni recours n'existent encore : la seule issue défavorable admise est le
+  refus prononcé par une personne, enregistré avec son motif ; l'écart est inscrit au registre et la validation
+  le signale.
 - **Décisions collégiales.** Un jury délibère avec un quorum, un président, un procès-verbal et des membres qui
   se récusent. Par défaut, la délibération a lieu hors du système ; une personne habilitée (le président ou son
   délégué) enregistre le résultat et joint le procès-verbal. Le vote dans le système, avec quorum et récusations,
@@ -131,9 +139,9 @@ chemins d'écriture (API, agent, automatisation, import), et chaque changement g
 le motif.
 
 **Les calculs sont des fonctions déclarées, pas du code caché.** Moyenne d'une unité, compensation entre unités,
-crédits acquis, mention, rang : ce sont des fonctions nommées et typées dans l'ontologie, dans le même langage sûr
+crédits acquis, mention : ce sont des fonctions nommées et typées dans l'ontologie, dans le même langage sûr
 que les règles, versionnées avec elle. Un étudiant qui conteste sa moyenne doit pouvoir voir la formule appliquée
-et la version du règlement en vigueur ce jour-là.
+et la version du règlement applicable à sa cohorte.
 
 **Le règlement change chaque année, et l'ancien reste valable pour les anciens cas.** Les règles académiques
 (conditions de validation, formules, seuils) s'appliquent par cohorte et par date d'effet : une promotion entrée
@@ -195,7 +203,8 @@ Capacités du moteur, dans l'ordre où elles deviennent nécessaires :
 - outils par capacité : fonction Python, service HTTP, table de décision déclarative (le code d'un outil Python
   s'exécute dans le moteur : il est versionné et approuvé avec la version publiée) ; politique d'échec
   (nouvel essai, outil de repli, attente, escalade) ;
-- audit en chaîne de hachage, rapport de conformité, classes d'issue (terminé, arrêt par règle, non prévu) ;
+- audit en chaîne de hachage, rapport de conformité, classes d'issue (terminé, décision défavorable prise par une personne, arrêt par règle, en attente d'un tiers,
+  non prévu) ;
 - cas à plusieurs enregistrements (plusieurs inscriptions pédagogiques pour un étudiant, plusieurs notes pour une
   unité) avec règles par enregistrement et quantificateurs ;
 - service : stockage SQLite, jetons, accès par ligne et par champ, revues asynchrones qui survivent à un
@@ -250,8 +259,8 @@ d'exécution à côté du moteur, et la plus difficile à auditer.
 - **Un propriétaire par action.** Dans une équipe, chaque action appartient à un seul agent. Une configuration où
   deux agents de la même équipe détiennent la même action est refusée à la validation. Qui fait quoi est donc
   décidé par la version approuvée, jamais à l'exécution.
-- **L'autorité se calcule à chaque étape** : droits du demandeur, croisés avec ceux de l'agent propriétaire de
-  l'étape, les limites de l'espace et les règles. Un agent n'agit jamais avec les rôles d'un autre, et rien ne se
+- **L'autorité se calcule à chaque étape** : le périmètre du demandeur, les rôles de l'agent propriétaire de
+  l'étape, les limites de l'espace et les règles (principe 10). Un agent n'agit jamais avec les rôles d'un autre, et rien ne se
   délègue d'agent à agent.
 - **Chacun lit le dossier avec ses propres droits.** Un fait que le propriétaire de l'étape suivante n'a pas le
   droit de lire lui est inconnu ; le moteur escalade plutôt que de le faire lire par un autre agent à sa place.
@@ -268,10 +277,13 @@ d'exécution à côté du moteur, et la plus difficile à auditer.
   d'exécutions imbriquées, pas d'étapes parallèles dans la première version.
 - **Panne et reprise** : une étape qui échoue ou s'interrompt garde son propriétaire. À la reprise, le moteur
   réévalue son autorité ; si elle a disparu, il escalade vers une personne et ne substitue aucun autre agent.
-- **Autonomie par action, pas par agent.** Chaque action a un niveau déclaré : exécutée seule, exécutée puis
-  signalée, exécutée après revue, ou réservée à une personne. Quand ce niveau et une règle de revue ne disent
-  pas la même chose, le plus restrictif l'emporte. Le niveau ne monte que par une nouvelle version approuvée,
-  sur la base de résultats mesurés.
+- **Autonomie par action, pas par agent.** Une action confiée à un agent a un niveau déclaré : exécutée seule,
+  exécutée puis signalée, ou exécutée après revue par une personne. Une règle de revue peut durcir ce niveau,
+  jamais l'assouplir. Le niveau ne monte que par une nouvelle version approuvée, sur la base de résultats
+  mesurés. « Réservée à une personne » n'est pas un niveau : c'est le marqueur de la section 4, seule source de
+  cette garantie ; la règle associée ne dit que qui décide et quelle séparation des fonctions s'applique. Les
+  niveaux viennent après la première session, où toute action d'agent est « exécutée seule » sous le contrôle du
+  critique.
 - **Une seule chaîne d'audit par exécution.** Chaque entrée nomme l'agent qui a agi et la règle appliquée ; chaque
   relais est une entrée (de qui, vers qui, pour quelle action). On peut lister, par agent, tout ce qu'il a fait.
 - **Un agent se suspend.** Trop de propositions refusées, une dérive de coût, ou trop de défauts au-delà d'un
@@ -286,8 +298,10 @@ Un agent qui produit un travail est mal placé pour en voir les défauts. L'agen
 systématique. Il n'allège pas la décision humaine : il fait en sorte que la personne décide sur un dossier déjà
 contrôlé, avec les réserves sous les yeux.
 
-**Quand il intervient.** Avant chaque porte de revue humaine, avant chaque effet externe irréversible
+**Quand il intervient.** Avant chaque décision ou revue humaine, avant chaque effet externe irréversible
 (notification au candidat, écriture dans un autre système), et avant qu'une exécution ne soit déclarée terminée.
+Un contrôle de fin n'invalide jamais une décision prise par une personne : s'il n'est pas conforme, le dossier
+va à une personne. La première session ne construit que le contrôle avant décision.
 Ces points sont déclarés dans l'ontologie par une règle de type « vérification critique », au même titre qu'une
 étape obligatoire ; la validation refuse une action réservée à une personne qui n'en a pas.
 
@@ -305,8 +319,8 @@ Tout ce qui se vérifie de façon déterministe l'est par du code, sans modèle 
 qui demande une lecture : cohérence entre une pièce et ce qui en a été retenu, clarté de la fiche.
 
 **Ce qu'il rend.** Un avis structuré : conforme, réserves, ou non conforme. Chaque constat est fait de références
-typées (identifiant de la règle, du fait, de l'étape ; gravité ; valeur attendue et valeur trouvée), jamais de
-texte libre, pour que l'avis ne devienne pas le canal de messages entre agents que la section 6.2 interdit. Le
+typées (identifiant de la règle, du fait, de l'étape ; gravité ; valeur attendue et valeur trouvée, remplacées
+par une empreinte quand le champ est sensible), jamais de texte libre, pour que l'avis ne devienne pas le canal de messages entre agents que la section 6.2 interdit. Le
 critique rend son avis au moteur ; c'est le moteur qui l'inscrit dans la chaîne d'audit et le montre à la personne
 qui décide, à côté du dossier.
 
@@ -318,14 +332,18 @@ refaite. La personne ne voit jamais « conforme » à côté d'un dossier diffé
 
 - *Conforme* : l'étape continue vers la revue humaine ou l'effet prévu. L'avis ne remplace aucune revue et ne
   lève aucune interdiction.
-- *Non conforme sur un contrôle déterministe* (calcul faux, étape manquante, pièce absente) : le moteur invalide
-  l'étape visée, selon un effet déclaré dans la règle de vérification critique, et replanifie. L'agent
-  propriétaire refait l'étape à partir des faits ; il ne reçoit pas l'avis. Si le même contrôle échoue une
-  seconde fois, le dossier va à une personne.
+- *Non conforme sur un contrôle déterministe* (calcul faux, étape manquante, fait sans provenance) : le moteur
+  invalide l'étape désignée par la règle de vérification critique. Invalider, c'est annuler les effets et les
+  écritures de cette étape et revenir à l'état précédent, par une entrée du journal ; les anciennes valeurs
+  restent visibles. Le moteur replanifie, et l'agent propriétaire refait l'étape à partir des faits ; il ne
+  reçoit pas l'avis. Le moteur compte les échecs par exécution et par contrôle : au second, le dossier va à
+  une personne.
 - *Réserves, ou non conforme sur un constat issu d'un modèle* : le dossier va à une personne, qui voit le constat.
-- *Non vérifié* (le critique n'a pas pu lire un fait) : c'est une information pour la personne qui décide, sur
-  l'étendue du contrôle. Ce n'est pas une réserve sur le candidat, et cela ne doit pas ralentir les dossiers qui
-  contiennent une donnée sensible.
+
+Chaque contrôle de l'avis porte aussi sa portée : vérifié, ou non vérifié quand le critique n'a pas pu lire un
+fait. « Non vérifié » n'est pas une quatrième valeur de l'avis ni une réserve sur le candidat : c'est une
+information pour la personne qui décide, compatible avec « conforme », et elle ne doit pas ralentir les dossiers
+qui contiennent une donnée sensible.
 
 **Ses limites, appliquées par le moteur.**
 
@@ -337,15 +355,17 @@ refaite. La personne ne voit jamais « conforme » à côté d'un dossier diffé
   de langage est utilisé, un modèle ou au moins une configuration différente de celle de l'agent contrôlé. Il
   reçoit les enregistrements et le résultat, pas le raisonnement de l'agent qui l'a produit, pour ne pas s'y
   ancrer.
-- Ses droits de lecture sont déclarés, comme ceux des autres. Les contrôles déterministes s'exécutent sous une
-  identité de vérification qui peut lire ce que les étapes contrôlées ont lu, sans rien pouvoir écrire. Sa partie
-  « modèle » ne reçoit jamais les champs sensibles.
+- Ses droits de lecture passent par les mêmes règles d'accès que ceux des autres : son rôle doit figurer
+  explicitement dans la règle d'un champ pour qu'il le lise, et il ne peut rien écrire. Un champ qu'il ne lit pas
+  donne un contrôle « non vérifié ». Sa partie « modèle » ne reçoit jamais les champs sensibles.
 - Son silence ne vaut pas accord : critique en panne, hors délai ou réponse invalide, l'étape s'arrête et entre
-  dans la file d'escalade (section 4, calendrier).
+  dans la file d'escalade (section 4, calendrier). En première session, sans horloge, l'escalade est un état
+  final journalisé qui nomme le rôle responsable.
 
 **Le critique est lui-même contrôlé.** Une suite d'évaluation contient des dossiers où des défauts ont été semés
-exprès (un calcul faux, une pièce manquante, une étape sautée, un élément omis de la fiche, une consigne cachée
-dans une pièce) et des dossiers sains. On mesure le taux de détection et le taux de fausses alertes, avec des
+exprès et des dossiers sains. Défauts déterministes : un calcul faux, une étape obligatoire sautée, un fait sans
+provenance, un fait modifié après l'avis. Défauts qui demandent un modèle : un élément omis de la fiche, une
+consigne cachée dans une pièce. On mesure le taux de détection et le taux de fausses alertes, avec des
 seuils fixés avant l'exécution ; la CI échoue en dessous. Pour les contrôles déterministes, le seuil est simple :
 tous les défauts semés détectés, aucune fausse alerte. Pour la partie « modèle », les seuils sont une décision du
 propriétaire (U11), et tant qu'aucun modèle réel n'a été évalué le résultat s'écrit « non évalué » : le score
@@ -362,11 +382,15 @@ refus et recours.
 Fragment pour fixer les idées. Il est volontairement incomplet (il manque des actions, les pièces, le paiement,
 le recours) : ne le copie pas, écris l'ontologie complète et fais-la passer par ta propre validation. Les noms de
 clés pour les nouveautés (action réservée, issue défavorable, vérification critique, équipe) sont des
-propositions ; choisis-les, documente-les dans le schéma, et garde-les génériques.
+propositions ; choisis-les, documente-les dans le schéma, et garde-les génériques. `status` est l'attribut
+implicite que portent les `states` d'une entité. Accès par défaut : un champ sans marque de sensibilité est
+lisible par les rôles du cas d'usage ; un champ sensible est fermé à tous sauf aux rôles de sa règle d'accès ;
+aucun champ n'est inscriptible hors des écritures déclarées par une action.
 
 ```jsonc
 {
   "name": "admission-inscription", "version": "0.1.0",
+  "roles": ["scolarite", "evaluation", "verification", "mission_handicap", "presidence_commission"],
   "entities": {
     "Candidat":    {"states": ["declare", "identite_verifiee"],
                     "attributes": {"date_naissance": {"type": "date", "protected": true},
@@ -375,10 +399,10 @@ propositions ; choisis-les, documente-les dans le schéma, et garde-les généri
     "Candidature": {"states": ["deposee", "a_completer", "complete", "evaluee", "admise", "refusee"],
                     "attributes": {"moyenne_anterieure": {"type": "number", "decision_critical": true},
                                    "score_dossier": {"type": "number", "decision_critical": true},
-                                   "motif_decision": "string"}}
+                                   "motif_decision": {"type": "string"}}}
   },
   "functions": {
-    "Candidature.score_attendu": "round(Candidature.moyenne_anterieure * 5, 1)"
+    "Candidature.score_attendu": {"type": "number", "expr": "round(Candidature.moyenne_anterieure * 5, 1)"}
   },
   "actions": {
     "verifier_pieces": {
@@ -408,9 +432,10 @@ propositions ; choisis-les, documente-les dans le schéma, et garde-les généri
     {"id": "R-ADM-001", "type": "mandatory_step", "step": "verifier_pieces", "outcome": "complete",
      "before": "evaluer_dossier"},
     {"id": "R-ADM-002", "type": "human_decision", "action": "prononcer_admission",
-     "decider": "presidence_commission", "not_author_of": ["evaluer_dossier"]},
+     "decider": "presidence_commission"},
     {"id": "R-CRI-001", "type": "critical_check", "before": "prononcer_admission",
-     "checks": ["mandatory_steps", "provenance", "Candidature.score_dossier == Candidature.score_attendu"],
+     "checks": ["mandatory_steps", "provenance"],
+     "expect": ["Candidature.score_dossier == Candidature.score_attendu"],
      "on_deterministic_failure": {"invalidate": "evaluer_dossier"}},
     {"id": "R-DON-001", "type": "data_access", "field": "Candidat.situation_handicap",
      "roles": ["mission_handicap"]},
@@ -435,20 +460,26 @@ propositions ; choisis-les, documente-les dans le schéma, et garde-les généri
 }
 ```
 
-**Scénarios de la première session**, chacun avec son journal d'audit vérifié. Les personnes sont des identités
-fictives nommées dans les données synthétiques ; le script rejoue leurs décisions sous ces identités, et il n'y a
-aucun approbateur automatique :
+**Scénarios de la première session**, chacun avec son journal d'audit vérifié. Il n'y a ni service ni attente :
+le script fournit, par la même porte gouvernée que tout le reste, les décisions et les écritures des personnes
+au moment où le moteur les demande. Ces personnes sont des identités fictives nommées dans les données
+synthétiques ; il n'y a aucun approbateur automatique. Le demandeur de chaque exécution est l'identité de service
+« dépôt de candidature », qui n'a de périmètre que sur le dossier déposé.
 
 1. Dossier simple : instruit, évalué, contrôlé par le critique, admis par la présidente de la commission.
-2. Dossier incomplet : l'état passe à « à compléter », l'exécution s'arrête proprement et le dit.
-3. Refus prononcé par la présidente, avec motif : issue défavorable prise par une personne.
-4. Une identité de service tente de prononcer l'admission : refusée par le moteur.
-5. L'agent d'instruction n'a pas le rôle pour lire la donnée de handicap : le champ lui est inconnu, le dossier
-   avance sans lui.
-6. Fiche au score faux : le critique l'arrête avant la commission, le moteur invalide l'évaluation, elle est
-   refaite ; au second échec, le dossier va à une personne.
-7. Critique en panne : l'étape s'arrête.
-8. Un fait change après l'avis du critique : la porte de décision reste fermée.
+2. Dossier incomplet : l'état passe à « à compléter » et l'exécution se termine dans la classe « en attente d'un
+   tiers », en disant ce qui manque.
+3. Refus prononcé par la présidente, avec motif : décision défavorable prise par une personne.
+4. Une identité de service, puis un agent, tentent de prononcer l'admission : refusés par le moteur.
+5. Donnée de handicap présente au dossier : aucune action des agents ne la déclare en lecture, le journal prouve
+   qu'elle n'a été transmise à aucun outil, et le dossier avance. Variante : une configuration où l'évaluation
+   déclare la lire sans que son agent ait le rôle ; le fait est inconnu, le moteur escalade.
+6. Score faux : l'outil d'évaluation simulé rend un score erroné au premier appel (panne injectée par le script).
+   Le critique l'arrête avant la commission, le moteur invalide l'évaluation, elle est refaite et passe.
+   Variante : l'outil se trompe deux fois, le dossier va à une personne.
+7. Critique en panne : l'étape s'arrête, escalade journalisée vers le rôle responsable.
+8. La scolarité corrige la moyenne antérieure après l'avis du critique (écriture gouvernée, sous son identité) :
+   l'empreinte ne correspond plus, la décision reste fermée jusqu'à une nouvelle vérification.
 
 **Scénarios des sessions suivantes**, quand les capacités existent (horloge et échéances, attente et reprise,
 cas à plusieurs enregistrements, effets externes) : dossier complété plus tard et repris ; candidature hors délai
@@ -551,19 +582,23 @@ dans le script de démonstration et déclarée faite.
    feuille de route en six étapes (socle du moteur ; service et Studio ; mise en place structurée d'un cas
    d'usage avec l'architecte IA ; intégrations ; interface de travail générée ; préparation au pilote).
 3. **Socle du moteur** : ontologie stricte, expressions sûres et fonctions déclarées, planificateur,
-   gouvernance (étape obligatoire, interdiction, accès par champ en lecture et en écriture, décision réservée à
-   une personne), identités typées personne ou service, provenance de chaque fait, registre d'outils, équipe
-   d'agents avec un propriétaire par action, relais journalisés, agent critique limité à sa partie déterministe
-   avec avis lié à l'empreinte du dossier, replanification et politique d'échec, audit en chaîne de hachage, commandes `validate`, `lint`,
-   `plan`, `run`, `report`. Planificateur déterministe seulement à ce stade ; l'interface du modèle de langage
-   existe, avec une doublure de test. Pas encore : service et jetons, horloge et échéances, attente et reprise,
-   cas à plusieurs enregistrements, effets externes, assistant, Studio.
+   gouvernance (étape obligatoire, interdiction, accès par champ en lecture et en écriture, action réservée à
+   une personne, issue défavorable), identités typées, demandeur et périmètre, provenance de chaque fait,
+   marqueurs « sensible », « protégé » et « contenu non fiable » avec leurs contrôles, registre d'outils, équipe
+   d'agents avec un propriétaire par action, relais journalisés, point de décision synchrone pour les personnes,
+   agent critique limité à ses contrôles déterministes avec avis lié à l'empreinte du dossier et invalidation
+   d'étape, replanification et politique d'échec, classes d'issue, audit en chaîne de hachage, commandes
+   `validate`, `lint`, `plan`, `run`, `report`. Planificateur déterministe seulement à ce stade ; l'interface du
+   modèle de langage existe, avec une doublure de test. Pas encore, et à dire comme tel : service et jetons,
+   horloge et échéances, file d'escalade avec délai, attente et reprise, cas à plusieurs enregistrements, effets
+   externes, notification et recours, niveaux d'autonomie, suspension d'agent, contrôle de fin d'exécution,
+   partie « modèle » du critique, assistant, Studio.
 4. **Ontologie minimale « admission-inscription »**, ses outils simulés, ses données synthétiques et la
    démonstration narrée des huit scénarios de la première session (section 7), exécutée par l'équipe d'agents de la section 6, agent critique compris.
 5. **Tests et CI** aux seuils de la section 9, y compris le test qui vérifie que le moteur ne contient aucun
    terme du domaine, les tests de coordination (une étape n'utilise jamais le rôle d'un autre agent ; une action
    détenue par deux agents est refusée ; un fait caché au propriétaire lui est inconnu) et la suite de défauts
-   semés pour l'agent critique, limitée aux défauts déterministes (tous détectés, aucune fausse alerte ; seuil
+   semés pour l'agent critique, limitée aux quatre défauts déterministes de la section 6.3 (tous détectés, aucune fausse alerte ; seuil
    inscrit au registre comme défaut d'ingénierie à confirmer).
 6. **Revue par l'agent critique indépendant** (section 9) de tout ce qui précède, constats inscrits au registre,
    défauts graves corrigés.

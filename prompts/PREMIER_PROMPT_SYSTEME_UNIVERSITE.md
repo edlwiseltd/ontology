@@ -249,7 +249,7 @@ l'admission et l'inscription, par exemple :
 | Agent d'instruction | Vérifie les pièces, relance le candidat, constate que le dossier est complet | Lire les données de santé ; évaluer le dossier |
 | Agent d'évaluation | Prépare la fiche pour la commission : critères, calculs, points d'attention | Prononcer l'admission |
 | Agent financier (sessions suivantes) | Calcule les droits, constate le paiement ou l'exonération | Lire le dossier pédagogique |
-| Agent critique | Vérifie le travail des trois autres (6.3) | Agir, corriger, approuver |
+| Agent critique | Vérifie le travail des autres agents (6.3) | Agir, corriger, approuver |
 
 Les noms et le découpage appartiennent à ce fichier, pas au moteur. Les actions réservées à une personne
 (section 4) n'ont pas d'agent propriétaire.
@@ -415,6 +415,7 @@ aucun champ n'est inscriptible hors des écritures déclarées par une action.
     "Candidature": {"states": ["deposee", "a_completer", "complete", "evaluee", "admise", "refusee"],
                     "attributes": {"moyenne_anterieure": {"type": "number", "decision_critical": true},
                                    "score_dossier": {"type": "number", "decision_critical": true},
+                                   "pieces_fournies": {"type": "list", "of": ["identite", "releve", "diplome"]},
                                    "pieces_manquantes": {"type": "list", "of": ["identite", "releve", "diplome"]},
                                    "motif_decision": {"type": "string"}}}
   },
@@ -425,6 +426,7 @@ aucun champ n'est inscriptible hors des écritures déclarées par une action.
     "verifier_pieces": {
       "capability": "dossier.verifier",
       "requires": ["Candidature.status == 'deposee'"],
+      "reads": ["Candidature.pieces_fournies"],
       "writes": ["Candidature.pieces_manquantes"],
       "outcomes": {"complete":   {"effects": {"Candidature": {"status": "complete"}}},
                    "incomplete": {"waiting_on": "third_party",
@@ -501,7 +503,10 @@ le script fournit, par la même porte gouvernée que tout le reste, les décisio
 moteur les demande, et, pour le scénario 8, une écriture à un point d'injection nommé entre l'avis et la
 décision. Ces personnes sont des identités fictives du registre d'identités chargé avec les données
 synthétiques ; il n'y a aucun approbateur automatique. Le demandeur de chaque exécution est l'identité de service
-« dépôt de candidature », qui n'a de périmètre que sur le dossier déposé.
+« dépôt de candidature », qui n'a de périmètre que sur le dossier déposé. Les faits initiaux d'un dossier sont
+fournis au lancement de l'exécution par le demandeur, passent la validation de schéma et portent sa provenance
+(identité, date, source). Les règles d'écriture s'appliquent aux modifications ultérieures, pas à ce dépôt
+initial, qui est journalisé.
 
 1. Dossier simple : instruit, évalué, contrôlé par le critique, admis par la présidente de la commission.
 2. Dossier incomplet : l'agent d'instruction écrit la liste codée des pièces manquantes, l'état passe à « à
@@ -514,7 +519,8 @@ synthétiques ; il n'y a aucun approbateur automatique. Le demandeur de chaque e
    champs transmis prouve qu'elle n'est allée à aucun outil, et le dossier avance. Variante : une configuration
    où l'évaluation déclare la lire sans que son agent ait le rôle. La validation l'accepte et le linter la
    signale, parce que les rôles peuvent changer en cours de route ; à l'exécution le fait est inconnu et le
-   moteur escalade.
+   moteur escalade vers le rôle `escalate_to` de l'action, le même que pour un échec d'outil. Une action d'agent
+   sans `escalate_to` est une erreur de validation.
 6. Score faux : l'outil d'évaluation simulé rend un score erroné au premier appel (panne injectée par le script).
    Le critique l'arrête avant la commission, le moteur invalide l'évaluation, elle est refaite et passe.
    Variante : l'outil se trompe deux fois, l'exécution est escaladée vers la présidence.
@@ -630,8 +636,11 @@ dans le script de démonstration et déclarée faite.
      une personne (planifiée ou hors plan), issue défavorable, issue en attente ;
    - registre d'identités typées, demandeur et périmètre, provenance de chaque fait, journal des champs transmis
      à chaque outil et montrés à chaque personne ;
-   - marqueurs « sensible », « protégé » et « contenu non fiable » : validation du marqueur, règle de lint sur
-     les attributs protégés, exclusion du contenu non fiable de toute entrée d'outil ;
+   - marqueurs « sensible », « protégé », « contenu non fiable » et « critique pour la décision » : validation
+     du marqueur ; règles de lint sur les attributs protégés et sur une lecture déclarée par une action dont
+     l'agent propriétaire n'a pas le droit de lire le champ ; exclusion du contenu non fiable de toute entrée
+     d'outil ; pour un fait critique, ancienne valeur, auteur et motif conservés à chaque changement (sans
+     motif, le changement est refusé) ;
    - registre d'outils (fonctions Python simulées), politique d'échec, replanification ;
    - équipe d'agents avec un propriétaire par action, relais journalisés, empreinte du fichier d'équipe dans
      chaque exécution ;

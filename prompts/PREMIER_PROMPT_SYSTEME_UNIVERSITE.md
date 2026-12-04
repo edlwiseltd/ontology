@@ -1,8 +1,9 @@
 # Premier prompt : un système multi-agents gouverné pour une université
 
 *Document à donner tel quel, comme premier message, à la session qui construira le système. Les valeurs entre
-crochets de la section 1 sont à remplir par le propriétaire avant l'envoi ; si une valeur reste vide, la règle
-indiquée dans la colonne « Si vide » s'applique.*
+crochets de la section 1 peuvent être remplies avant l'envoi. Celles qui restent vides seront demandées au
+propriétaire pendant l'entretien du début (section 10) ; la colonne « Si vide » ne s'applique que s'il préfère
+ne pas répondre.*
 
 ---
 
@@ -572,7 +573,7 @@ périmètre, fournisseurs, données, droits, mise en service. Tu décides de l'i
   Dis exactement ce qui a été vérifié et comment : « fait, avec des doublures de test seulement » et « démontré
   dans le navigateur sur données synthétiques » ne veulent pas dire la même chose que « fait ».
 - **Une preuve manquante est « non évalué ».** Ne remplace jamais une mesure par une estimation sans le dire.
-- **Les décisions du propriétaire ne se supposent pas.** Trois états dans le registre : approuvée (avec la
+- **Les décisions du propriétaire se demandent, elles ne se supposent pas.** Trois états dans le registre : approuvée (avec la
   citation), défaut d'ingénierie appliqué en attente de confirmation, en attente (rien ne peut être supposé).
   Une recommandation n'est pas une autorisation. Quand une décision te bloque, écris la spécification exacte,
   les tests du comportement actuel, et passe à ce qui ne dépend pas d'elle.
@@ -623,9 +624,34 @@ Ne construis pas tout. Livre une base juste, petite et prouvée. Si le temps man
 capacités, jamais la preuve : une capacité absente et annoncée comme telle vaut mieux qu'une capacité simulée
 dans le script de démonstration et déclarée faite.
 
-1. **Reformule** en une demi-page ce que tu as compris et ce que tu vas livrer dans cette session. Pose tes
-   questions au propriétaire en une fois, chacune avec ta recommandation, puis continue sur tout ce qui n'en
-   dépend pas.
+1. **Entretien avec le propriétaire, avant tout code.** Commence par lui poser tes questions, de façon
+   interactive, et attends ses réponses. Tu peux lire ce document et préparer ton plan pendant ce temps, mais
+   n'écris ni code ni document de planification avant la fin de l'entretien.
+   - **Quoi demander.** Seulement ce qui change ce que tu vas construire et que lui seul peut trancher, dans cet
+     ordre : les cases vides de la section 1, puis U2 (pays et cadre légal), U3 (université et faculté pilotes),
+     U4 (premier processus), U13 (délibération dans le système ou enregistrée par le président), U6 (fournisseur
+     d'IA et données), U9 (accès des étudiants), U8 (qui approuve une version). Les autres décisions de la
+     section 11 restent au registre. Ne pose aucune question d'ingénierie : celles-là sont à toi.
+   - **Comment.** Une question à la fois, ou par petits groupes de trois au plus sur un même sujet. Si tu as un
+     outil de question à choix, utilise-le ; sinon pose la question dans la conversation. Chaque question tient
+     en une phrase, en français courant, sans terme technique, avec deux à quatre réponses possibles, ta
+     recommandation en premier et sa raison en une ligne, et ce que chaque choix change concrètement. Il peut
+     toujours répondre autre chose avec ses propres mots.
+   - **Adapte la suite aux réponses.** Une réponse peut rendre une question inutile ou en faire naître une
+     autre : le pays décide des questions sur la protection des données, le premier processus décide des rôles
+     à nommer. Ne déroule pas une liste fixe. Dix questions au plus ; au-delà, garde le reste pour le registre.
+   - **« Je ne sais pas » ou « décide pour moi »** est une réponse valable : applique ta recommandation et
+     inscris-la comme défaut d'ingénierie à confirmer, pas comme une décision approuvée. S'il demande d'arrêter
+     les questions et d'avancer, fais de même pour toutes celles qui restent.
+   - **Après chaque réponse**, inscris-la au registre des décisions avec ses mots exacts et la date. Une réponse
+     ne vaut que pour la question posée : « oui » à un fournisseur d'IA pour des données synthétiques n'autorise
+     rien pour des données réelles. Aucune réponse ne lève une limite ferme de la section 8 si la question ne
+     portait pas explicitement dessus.
+   - **Pour finir**, reformule en une demi-page ce que tu as compris, ce que ses réponses changent, et ce que tu
+     vas livrer dans cette session. Demande-lui si c'est bien cela, puis commence.
+
+   Dans les sessions suivantes, garde la même forme chaque fois qu'une décision du propriétaire te bloque
+   vraiment : une question courte à choix, plutôt qu'une supposition ou qu'un long document à lire.
 2. **Documents de départ** dans `planning/` : exigences produit (vision, personnes concernées, objectifs mesurables,
    périmètre), architecture cible, registre des décisions rempli avec les décisions en attente de la section 11,
    feuille de route en six étapes (socle du moteur ; service et Studio ; mise en place structurée d'un cas
@@ -673,7 +699,8 @@ dans le script de démonstration et déclarée faite.
 
 ## 11. Décisions en attente du propriétaire
 
-À inscrire au registre dès le début ; aucune ne bloque la première session. Là où il te faut une valeur pour
+À inscrire au registre dès le début. L'entretien de la section 10 en couvre une partie ; aucune des autres ne
+bloque la première session. Là où il te faut une valeur pour
 avancer, applique la recommandation comme défaut d'ingénierie et note-la « à confirmer ».
 
 | N° | Décision | Recommandation |
